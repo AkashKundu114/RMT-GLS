@@ -19,15 +19,15 @@ from src.runner import run_method
 def test_dataset_inventory() -> None:
     manifest = get_manifest()
     avail = list_datasets()
-    assert len(manifest) == 45
+    assert len(manifest) == 47
     assert len(avail["synthetic"]) == 13
 
     X_s, y_s, meta_s = load_dataset("synth_multifactor_batch")
     assert X_s.shape[0] == len(y_s) == meta_s["n_samples"]
 
     if avail["cohorts"]:
-        assert len(avail["cohorts"]) == 45
-        for ds in ("wine", "mice_protein", "leukemia_golub", "chemo_taxane", "bladderbatch", "dry_bean", "har", "covertype"):
+        assert len(avail["cohorts"]) == 47
+        for ds in ("wine", "mice_protein", "leukemia_golub", "chemo_taxane", "bladderbatch", "dry_bean", "har", "covertype", "cifar10", "unsw_nb15"):
             X, y, meta = load_dataset(ds)
             assert X.shape[0] == len(y) == meta["n_samples"]
             assert X.shape[1] == meta["n_features"]
