@@ -1,10 +1,11 @@
-"""Test suite for DMS_EC, RC_GLS, DMSC_GLS, and unified dataset loader."""
+"""Test suite for DMS_EC, RC_GLS, PARES_ABGC, DMSC_ABGC, and unified dataset loader."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
+from sklearn.datasets import make_blobs
 from sklearn.metrics import adjusted_rand_score
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,25 +19,23 @@ from src.runner import run_method
 def test_dataset_inventory() -> None:
     manifest = get_manifest()
     avail = list_datasets()
-    assert len(manifest) == 42
+    assert len(manifest) == 45
     assert len(avail["synthetic"]) == 13
 
-    # Verify synthetic loading works in all environments (including fresh CI clones)
     X_s, y_s, meta_s = load_dataset("synth_multifactor_batch")
     assert X_s.shape[0] == len(y_s) == meta_s["n_samples"]
 
-    # Verify local cohorts when downloaded
     if avail["cohorts"]:
-        assert len(avail["cohorts"]) == 42
-        for ds in ("wine", "mice_protein", "leukemia_golub", "chemo_taxane", "bladderbatch"):
+        assert len(avail["cohorts"]) == 45
+        for ds in ("wine", "mice_protein", "leukemia_golub", "chemo_taxane", "bladderbatch", "dry_bean", "har", "covertype"):
             X, y, meta = load_dataset(ds)
             assert X.shape[0] == len(y) == meta["n_samples"]
             assert X.shape[1] == meta["n_features"]
 
 
-def test_all_three_methods_fixed_and_unknown_k() -> None:
+def test_spectral_methods_on_heavytail() -> None:
     X, y, meta = load_dataset("synth_v3_heavytail")
-    for method in ("DMS_EC", "RC_GLS", "DMSC_GLS"):
+    for method in ("DMS_EC", "RC_GLS", "DMSC_ABGC"):
         res_fixed = run_method(method, X, n_clusters=meta["k_true"], seed=42)
         assert len(res_fixed.labels) == X.shape[0]
         assert res_fixed.k_estimated == meta["k_true"]
@@ -45,3 +44,13 @@ def test_all_three_methods_fixed_and_unknown_k() -> None:
         res_unk = run_method(method, X, n_clusters=None, seed=42)
         assert len(res_unk.labels) == X.shape[0]
         assert res_unk.k_estimated >= 2
+
+
+def test_pares_abgc_and_dmsc_abgc_large_n_scaling() -> None:
+    X, y = make_blobs(n_samples=20000, n_features=20, centers=4, cluster_std=1.0, random_state=42)
+    for method in ("PARES_ABGC", "DMSC_ABGC"):
+        res = run_method(method, X, n_clusters=4, seed=42)
+        assert res.runtime_sec < 15.0
+        assert adjusted_rand_score(y, res.labels) > 0.90
+        if method == "DMSC_ABGC":
+            assert res.extra["regime_path"] == "bipartite_anchor_O(N)"

@@ -1,50 +1,60 @@
-"""Hybrid_SpecDual_CERTIS: Unified Dual-Domain Spectral + Conformal GLS Consensus Clustering.
+"""DMSC_GLS: Unified Dual-Scale Multi-Metric Spectral & Conformal GLS Consensus Clustering.
 
-Combines the complementary strengths of SpecDual-EC and CERTIS-Q:
-  1. Stage 1 (Outlier-Trimmed MAD Screening): Runs CERTIS-Q's dual-space conformal outlier
-     engine (Q-residuals + ECOD + Subspace iForest + LOF) to obtain structural inlier
-     weights ``trim_weights``, then computes SpecDual's continuous winsorization and
-     MAD-contrast + log-dispersion feature weights on the inlier-supported subset.
-  2. Stage 2 (Dual-Domain View Bank): Fuses CERTIS-Q's RMT Gavish-Donoho shrunk/whitened
-     OOB views (KMeans, GMM, Agglomerative, k-NN Spectral) with SpecDual's non-Euclidean
-     multi-metric spectral views (Pearson/Cosine & Spearman RBF Laplacians at [d_mid, d_hi]
-     and Zelnik-Manor mutual-kNN Cosine Laplacian at [k, k+2]).
-  3. Stage 3 (Debiased Correlated-GLS Consensus): Applies CERTIS-Q's K_m-ary symmetric-channel
-     debiasing, shrinkage-regularized Correlated-View GLS (SLSQP BLUE weights), and
-     0.30-power minority-class balancing over the unified view pool.
-  4. Stage 4 (Spectral Extraction, K Selection & Null Gating): Extracts consensus clusters
-     with Zelnik-Manor k-NN prior smoothing, pc-normal unimodal null gating, and full
-     sample-level Core/Halo/Uncertain/Outlier reliability tiers.
+Combines the complementary strengths of DMS_EC (SpecDual-EC) and RC_GLS (CERTIS-Q) with:
+  0. Stage 0 (Zero-Leakage Batch Detection & Harmonization): Conservative, label-free
+     batch-axis detection (PC silhouette, broad feature participation, orthogonal-subspace
+     MNN/covariance alignment, and anti-collapse verification) that activates only on
+     technically batch-confounded cohorts.
+  1. Stage 1 (Outlier-Trimmed MAD Screening): Dual-space conformal outlier engine
+     (Q-residuals + ECOD + Subspace iForest + exact vectorized LOF/kNN) producing
+     ``trim_weights``, followed by outlier-aware continuous winsorization and MAD/dispersion
+     feature screening.
+  2. Stage 2 (Dual-Domain View Bank): Fuses RMT Gavish-Donoho shrunk/whitened OOB views
+     with non-Euclidean multi-metric spectral views (Cosine & Spearman RBF + mutual-kNN
+     Cosine Laplacians). Uses an automatic O(n * m) anchor-bipartite approximation when
+     n > 1,500 (m = min(256, max(64, int(sqrt(n) * 4)))) and exact dense matrices when
+     n <= 1,500.
+  3. Stage 3 (Debiased Correlated-GLS Consensus): Vectorized OOB switching, K_m-ary
+     symmetric-channel debiasing, shrinkage-regularized Correlated-GLS weights (with
+     closed-form KKT / uniform-fallback gate), and 0.30-power minority-class balancing.
+  4. Stage 4 (Spectral Extraction, K Selection & Null Gating): Sparse mutual-kNN + MST
+     or Nystrom/bipartite spectral extraction, unknown-K selection, pc-normal null gating,
+     and sample-level Core/Halo/Outlier reliability tiers.
 """
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-import numpy as np
-from scipy.optimize import minimize
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(os.cpu_count() or 4))
 
-from .rc_gls.consensus_solver import (
-    _compute_oob_switching,
-    _compute_rho_and_baselines,
-    _finalize_tiers,
-    _spectral_extract_and_select_k,
+import numpy as np
+
+from .dmsc_anchor import (
+    anchor_gls_and_extract,
+    append_dms_views_anchor,
+    build_anchor_ensemble,
+    choose_anchor_count,
+    compute_anchor_oob_switching,
+    compute_anchor_spectral_and_outliers,
 )
-from .rc_gls.ensemble_views import BaseViewPartition, build_diverse_ensemble
-from .rc_gls.outlier_engine import compute_dual_space_outlier_scores
-from .rc_gls.spectral_core import compute_spectral_and_divi_summary
-from .dms_ec import (
-    _norm_laplacian_from_dist,
-    _pearson_cosine_distance,
-    _self_tuning_knn_laplacian,
-    _spearman_distance,
-    _winsorize_continuous,
-    compute_dual_feature_weights,
+from .dmsc_batch import detect_and_deconfound_batch
+from .dmsc_fast import (
+    append_dms_views_fast,
+    build_ensemble_fast,
+    compute_dual_feature_weights_fast,
+    compute_oob_switching_fast,
+    compute_outlier_scores_fast,
+    compute_rho_baselines_fast,
+    compute_spectral_summary_fast,
+    solve_gls_weights,
+    spectral_extract_and_select_k_fast,
+    winsorize_continuous_fast,
 )
+from .rc_gls.consensus_solver import _finalize_tiers
 
 KRegime = Literal["fixed_k", "unknown_k"]
 
@@ -75,194 +85,223 @@ def run_dmsc_gls(
     screen_gamma: float = 0.8,
     top_spear_cap: int = 1500,
     knn_k_frac: float = 0.06,
+    anchor_threshold: int = 1500,
+    use_anchor: bool = True,
+    use_batch_deconfound: bool = True,
+    use_gls: bool = True,
+    use_dms_views: bool = True,
+    fast_gls_gate: bool = True,
 ) -> DMSCGLSResult:
-    """Execute Hybrid_SpecDual_CERTIS clustering and conformal anomaly calibration."""
+    """Execute DMSC_GLS clustering and conformal anomaly calibration."""
     t0 = time.perf_counter()
     X_arr = np.asarray(X_proc, dtype=np.float64)
+    if X_arr.ndim != 2 or X_arr.shape[0] < 3 or X_arr.shape[1] < 1:
+        raise ValueError(f"Expected 2D X_proc with n>=3, p>=1; got shape {X_arr.shape}.")
+    if not np.all(np.isfinite(X_arr)):
+        raise ValueError("X_proc must contain only finite values (no NaN or Inf).")
+
     n, p = X_arr.shape
 
-    # Stage 1: RMT spectral summary + dual-space conformal outlier engine
-    spec = compute_spectral_and_divi_summary(X_arr)
-    out = compute_dual_space_outlier_scores(spec, seed=seed)
-    trim_weights = np.clip(out.s_struct, 0.05, 1.0)
-
-    # Outlier-aware continuous winsorization & MAD/dispersion feature screening
-    X_win = _winsorize_continuous(X_arr)
-    inlier_mask = trim_weights >= float(np.median(trim_weights)) if n >= 25 else np.ones(n, dtype=bool)
-    if int(np.sum(inlier_mask)) >= 10:
-        w_feat, rank_score = compute_dual_feature_weights(X_win[inlier_mask], screen_gamma=screen_gamma)
+    # Stage 0: Strictly zero-label-leakage batch-axis detection & harmonization
+    if use_batch_deconfound:
+        X_work, batch_detected, batch_info = detect_and_deconfound_batch(X_arr, seed=seed)
     else:
-        w_feat, rank_score = compute_dual_feature_weights(X_win, screen_gamma=screen_gamma)
-    X_screened = X_win * w_feat[None, :]
+        X_work, batch_detected, batch_info = X_arr, False, {"batch_detected": False}
 
-    # Stage 2a: CERTIS-Q RMT-whitened & shrunk OOB ensemble
-    pool = build_diverse_ensemble(
-        spec,
-        k_regime=k_regime,
-        k_target=k_target,
-        seed=seed,
-        include_whitened_views=True,
-        downweight_outliers=trim_weights,
-    )
+    anchor_mode = bool(use_anchor and n > anchor_threshold)
 
-    # Stage 2b: SpecDual non-Euclidean spectral views (Cosine + Spearman + Mutual-kNN Cosine)
-    k_use = int(k_target) if (k_regime == "fixed_k" and k_target is not None) else max(2, int(round(np.mean([p_item.k_eff for p_item in pool.partitions]))))
-    k_use = min(max(2, k_use), max(2, n - 1))
-    max_dims = min(max(16, k_use + 8, int(round(0.08 * n)) + 2), max(2, n - 1))
+    if anchor_mode:
+        m_anc = choose_anchor_count(n)
+        # Stage 1 (Anchor O(n * m)): RMT spectral summary + dual-space conformal outliers
+        spec, out, anc_idx, B_knn_prior = compute_anchor_spectral_and_outliers(X_work, seed=seed)
+        trim_weights = np.clip(out.s_struct, 0.05, 1.0)
 
-    D_cos = _pearson_cosine_distance(X_screened)
-    if p > top_spear_cap:
-        top_idx = np.sort(np.argsort(rank_score)[::-1][:top_spear_cap])
-        X_top = X_win[:, top_idx] * w_feat[top_idx][None, :]
-    else:
-        X_top = X_screened
-    D_spear = _spearman_distance(X_top)
-    knn_cos, _ = _self_tuning_knn_laplacian(D_cos, knn_k_frac=knn_k_frac)
+        # Stage 1b: Outlier-aware winsorization & MAD/dispersion feature screening
+        X_win = winsorize_continuous_fast(X_work)
+        if use_dms_views:
+            inlier_mask = trim_weights >= float(np.median(trim_weights)) if n >= 25 else np.ones(n, dtype=bool)
+            if int(np.sum(inlier_mask)) >= 10:
+                w_feat, rank_score = compute_dual_feature_weights_fast(X_win[inlier_mask], screen_gamma=screen_gamma)
+            else:
+                w_feat, rank_score = compute_dual_feature_weights_fast(X_win, screen_gamma=screen_gamma)
+        else:
+            w_feat = np.ones(p, dtype=np.float64)
+            rank_score = np.std(X_win, axis=0)
 
-    spec_bank = {
-        "glap_cos": _norm_laplacian_from_dist(D_cos)[:, :max_dims],
-        "glap_spear": _norm_laplacian_from_dist(D_spear)[:, :max_dims],
-        "knn_cos": knn_cos[:, :max_dims],
-    }
+        # Stage 2a (Anchor O(n * m)): RMT-whitened & shrunk OOB ensemble
+        pool = build_anchor_ensemble(
+            spec,
+            anc_idx,
+            k_regime=k_regime,
+            k_target=k_target,
+            seed=seed,
+            downweight_outliers=trim_weights,
+        )
 
-    d_mid = min(n - 1, max(k_use + 3, int(round(0.05 * n))))
-    d_hi = min(n - 1, max(d_mid + 2, min(16, int(round(0.08 * n)))))
-    d_k = min(n - 1, max(2, k_use))
-    d_k2 = min(n - 1, max(k_use + 2, 4))
-
-    S_all = np.arange(n, dtype=np.int64)
-    O_empty = np.empty(0, dtype=np.int64)
-    M_full = np.ones((n, n), dtype=np.float64)
-
-    spec_specs: list[tuple[str, str, int, bool]] = [
-        ("glap_cos", "specdual_glap_cos", d_mid, False),
-        ("glap_cos", "specdual_glap_cos", d_hi, False),
-        ("glap_spear", "specdual_glap_spear", d_mid, False),
-        ("glap_spear", "specdual_glap_spear", d_hi, False),
-        ("knn_cos", "specdual_knn_cos", d_k, True),
-        ("knn_cos", "specdual_knn_cos", d_k2, False),
-    ]
-
-    for v_idx, (bank_key, fam_name, d_req, row_norm) in enumerate(spec_specs):
-        Z = spec_bank[bank_key]
-        Zd = Z[:, : min(d_req, Z.shape[1])]
-        if row_norm:
-            rn = np.linalg.norm(Zd, axis=1, keepdims=True)
-            Zd = np.where(rn > 1e-12, Zd / np.maximum(rn, 1e-12), Zd)
-        lbl = KMeans(
-            n_clusters=k_use,
-            n_init=5,
-            max_iter=100,
-            random_state=seed + 101 + 17 * v_idx + d_req,
-        ).fit_predict(Zd).astype(np.int64)
-
-        A_full = (lbl[:, None] == lbl[None, :]).astype(np.float64)
-        np.fill_diagonal(A_full, 1.0)
-        sil_v = 0.0
-        uniq_c = np.unique(lbl)
-        if uniq_c.size >= 2 and n > uniq_c.size:
-            try:
-                sil_v = float(0.5 * (1.0 + silhouette_score(Zd, lbl)))
-            except Exception:
-                sil_v = 0.5
-        eci_dict = {int(c): max(0.35, min(0.95, 0.5 + 0.45 * sil_v)) for c in uniq_c}
-
-        pool.partitions.append(
-            BaseViewPartition(
-                y_sub=lbl,
-                y_full_oob=lbl,
-                S_m=S_all,
-                O_m=O_empty,
-                margin_oob=np.empty(0, dtype=np.float64),
-                k_eff=int(uniq_c.size),
-                view_family=fam_name,
-                learner="kmeans_spectral",
-                sil_view=sil_v,
-                A_sub=A_full,
-                M_sub=M_full,
+        # Stage 2b (Anchor O(n * m)): Non-Euclidean Nystrom/bipartite SpecDual views
+        if use_dms_views:
+            k_use = (
+                int(k_target)
+                if (k_regime == "fixed_k" and k_target is not None)
+                else max(2, int(round(np.mean([p_item.k_eff for p_item in pool.partitions]))))
             )
+            k_use = min(max(2, k_use), max(2, m_anc - 1))
+            append_dms_views_anchor(
+                pool,
+                X_win,
+                w_feat,
+                rank_score,
+                anc_idx,
+                k_use=k_use,
+                k_regime=k_regime,
+                seed=seed,
+                top_spear_cap=top_spear_cap,
+                knn_k_frac=knn_k_frac,
+            )
+
+        # Stage 3 & 4 (Anchor O(n * m)): Bipartite OOB switching, debiased GLS & Nystrom extraction
+        q_loc_mat, p_switch, margin_oob = compute_anchor_oob_switching(pool, n, anc_idx)
+        rho_mat, b_m, E_mat = compute_rho_baselines_fast(pool, q_loc_mat, out)
+        labels, k_hat, r_null, H_out, w_gls, gls_mode = anchor_gls_and_extract(
+            pool,
+            spec,
+            anc_idx,
+            B_knn_prior,
+            rho_mat,
+            b_m,
+            E_mat,
+            k_regime=k_regime,
+            k_target=k_target,
+            seed=seed,
+            use_gls=use_gls,
+            fast_gls_gate=fast_gls_gate,
         )
-        pool.eci.append(eci_dict)
-        pool.tot_MA += A_full
-        pool.tot_M += M_full
-
-    # Stage 3: OOB switching + K_m-ary debiasing + Shrinkage-Regularized Correlated-GLS
-    q_loc_mat, p_switch, margin_oob, _ = _compute_oob_switching(pool, spec)
-    rho_mat, b_m, E_mat = _compute_rho_and_baselines(pool, q_loc_mat, out)
-
-    M = len(pool.partitions)
-    iu = np.triu_indices(n, k=1)
-    rng = np.random.Generator(np.random.PCG64(seed + 7))
-    if iu[0].size > 6000:
-        sel = rng.choice(iu[0].size, size=6000, replace=False)
-        ri, ci = iu[0][sel], iu[1][sel]
+        M = len(pool.partitions)
     else:
-        ri, ci = iu[0], iu[1]
+        m_anc = 0
+        # Stage 1 (Dense Fast): RMT spectral summary + dual-space conformal outliers
+        spec, raw_ranks = compute_spectral_summary_fast(X_work)
+        out = compute_outlier_scores_fast(spec, raw_ranks=raw_ranks, seed=seed)
+        trim_weights = np.clip(out.s_struct, 0.05, 1.0)
 
-    T_sample = np.zeros((M, ri.size), dtype=np.float64)
-    M_sample = np.zeros((M, ri.size), dtype=np.float64)
-    for m_idx, p_item in enumerate(pool.partitions):
-        kap = rho_mat[m_idx, ri] * rho_mat[m_idx, ci]
-        gam = (1.0 - kap) * b_m[m_idx]
-        T_sample[m_idx] = np.clip((p_item.A_sub[ri, ci].astype(np.float64) - gam) / np.maximum(kap, 1e-4), -0.25, 1.25)
-        M_sample[m_idx] = p_item.M_sub[ri, ci].astype(np.float64)
+        X_win = winsorize_continuous_fast(X_work)
+        if use_dms_views:
+            inlier_mask = trim_weights >= float(np.median(trim_weights)) if n >= 25 else np.ones(n, dtype=bool)
+            if int(np.sum(inlier_mask)) >= 10:
+                w_feat, rank_score = compute_dual_feature_weights_fast(X_win[inlier_mask], screen_gamma=screen_gamma)
+            else:
+                w_feat, rank_score = compute_dual_feature_weights_fast(X_win, screen_gamma=screen_gamma)
+        else:
+            w_feat = np.ones(p, dtype=np.float64)
+            rank_score = np.std(X_win, axis=0)
 
-    if M >= 3:
-        tot_T = np.sum(T_sample * M_sample, axis=0)
-        tot_C = np.sum(M_sample, axis=0)
-        R_err = np.zeros_like(T_sample)
-        for m_idx in range(M):
-            c_loo = tot_C - M_sample[m_idx]
-            mean_loo = np.divide(tot_T - T_sample[m_idx] * M_sample[m_idx], c_loo, out=np.full(ri.size, 0.5), where=c_loo > 0)
-            R_err[m_idx] = np.where((M_sample[m_idx] > 0) & (c_loo > 0), T_sample[m_idx] - mean_loo, 0.0)
-        Sigma = (R_err @ R_err.T) / float(max(1, ri.size))
-        diag_S = np.diag(np.maximum(np.diag(Sigma), 1e-4))
-        Sigma_reg = 0.65 * Sigma + 0.35 * diag_S + 1e-4 * np.eye(M)
-        lam_ess = 0.08 * float(np.mean(np.diag(Sigma_reg)))
-        w0 = np.full(M, 1.0 / M)
-        res_opt = minimize(
-            lambda w: float(w @ Sigma_reg @ w + lam_ess * float(np.sum(w**2))),
-            w0,
-            jac=lambda w: 2.0 * (Sigma_reg @ w + lam_ess * w),
-            method="SLSQP",
-            bounds=[(0.0, 1.0)] * M,
-            constraints={"type": "eq", "fun": lambda w: float(np.sum(w) - 1.0), "jac": lambda w: np.ones(M)},
+        # Stage 2a (Dense Fast): RMT-whitened & shrunk OOB ensemble
+        pool = build_ensemble_fast(
+            spec,
+            k_regime=k_regime,
+            k_target=k_target,
+            seed=seed,
+            downweight_outliers=trim_weights,
         )
-        w_gls = np.maximum(res_opt.x if res_opt.success else w0, 0.0)
-        w_gls /= max(float(np.sum(w_gls)), 1e-12)
-    else:
-        w_gls = np.full(M, 1.0 / max(1, M))
 
-    num = np.zeros((n, n), dtype=np.float64)
-    den = np.zeros((n, n), dtype=np.float64)
-    for m_idx, p_item in enumerate(pool.partitions):
-        A_m = p_item.A_sub.astype(np.float64, copy=False)
-        M_m = p_item.M_sub.astype(np.float64, copy=False)
-        kappa = np.outer(rho_mat[m_idx], rho_mat[m_idx])
-        gamma = (1.0 - kappa) * b_m[m_idx]
-        T_deb = np.clip((A_m - gamma) / np.maximum(kappa, 1e-4), -0.25, 1.25)
+        # Stage 2b (Dense Fast): Non-Euclidean SpecDual spectral views
+        if use_dms_views:
+            k_use = (
+                int(k_target)
+                if (k_regime == "fixed_k" and k_target is not None)
+                else max(2, int(round(np.mean([p_item.k_eff for p_item in pool.partitions]))))
+            )
+            k_use = min(max(2, k_use), max(2, n - 1))
+            append_dms_views_fast(
+                pool,
+                X_win,
+                w_feat,
+                rank_score,
+                k_use=k_use,
+                k_regime=k_regime,
+                seed=seed,
+                top_spear_cap=top_spear_cap,
+                knn_k_frac=knn_k_frac,
+            )
 
-        size_w = np.ones(n, dtype=np.float64)
-        uniq_c, cnts = np.unique(p_item.y_sub, return_counts=True)
-        sz_map = {int(c): float(cnt) for c, cnt in zip(uniq_c, cnts)}
-        mean_sz = max(1.0, float(np.mean(cnts)))
-        for pos, i in enumerate(p_item.S_m):
-            size_w[i] = float(np.clip((mean_sz / max(2.0, sz_map[int(p_item.y_sub[pos])])) ** 0.30, 0.70, 2.0))
+        # Stage 3 (Dense Fast): Vectorized OOB switching + K_m-ary debiasing + Correlated-GLS
+        q_loc_mat, p_switch, margin_oob = compute_oob_switching_fast(pool, n)
+        rho_mat, b_m, E_mat = compute_rho_baselines_fast(pool, q_loc_mat, out)
 
-        E_pair = np.sqrt(np.outer(E_mat[m_idx], E_mat[m_idx]))
-        prec = max(w_gls[m_idx], 1e-4) * M_m * kappa * E_pair * np.sqrt(np.outer(size_w, size_w))
-        num += prec * T_deb
-        den += prec
+        M = len(pool.partitions)
+        rng = np.random.Generator(np.random.PCG64(seed + 7))
+        iu = np.triu_indices(n, k=1)
+        if iu[0].size > 6000:
+            sel = rng.choice(iu[0].size, size=6000, replace=False)
+            ri, ci = iu[0][sel], iu[1][sel]
+        else:
+            ri, ci = iu[0], iu[1]
 
-    tau_0 = max(1e-4, 0.04 * float(np.median(den[iu])))
-    H = np.clip((num + tau_0 * spec.s_knn_prior) / (den + tau_0), 0.0, 1.0)
-    np.fill_diagonal(H, 1.0)
+        T_sample = np.zeros((M, ri.size), dtype=np.float64)
+        M_sample = np.zeros((M, ri.size), dtype=np.float64)
+        for m_idx, p_item in enumerate(pool.partitions):
+            kap = rho_mat[m_idx, ri] * rho_mat[m_idx, ci]
+            gam = (1.0 - kap) * b_m[m_idx]
+            T_sample[m_idx] = np.clip((p_item.A_sub[ri, ci].astype(np.float64) - gam) / np.maximum(kap, 1e-4), -0.25, 1.25)
+            M_sample[m_idx] = p_item.M_sub[ri, ci].astype(np.float64)
 
-    # Stage 4: Spectral extraction, unknown-K selection, and pc-normal null gating
-    labels, k_hat, r_null, H_diff = _spectral_extract_and_select_k(
-        H, spec, k_regime=k_regime, k_target=k_target, seed=seed,
-        diffuse_steps=2, size_balanced_contrast=True, pool=pool, w_part=w_gls,
-    )
+        w_gls, gls_mode = solve_gls_weights(
+            T_sample, M_sample, use_gls=use_gls, fast_gls_gate=fast_gls_gate, b_m=b_m, k_regime=k_regime
+        )
+
+        num = np.zeros((n, n), dtype=np.float32)
+        den = np.zeros((n, n), dtype=np.float32)
+        t_buf = np.empty((n, n), dtype=np.float32)
+        p_buf = np.empty((n, n), dtype=np.float32)
+        k_buf = np.empty((n, n), dtype=np.float32)
+        for m_idx, p_item in enumerate(pool.partitions):
+            A_m = p_item.A_sub.astype(np.float32, copy=False)
+            M_m = p_item.M_sub.astype(np.float32, copy=False)
+            rho_v = rho_mat[m_idx].astype(np.float32)
+            np.outer(rho_v, rho_v, out=k_buf)
+            bm32 = np.float32(b_m[m_idx])
+            np.subtract(1.0, k_buf, out=t_buf)
+            t_buf *= bm32
+            np.subtract(A_m, t_buf, out=t_buf)
+            np.maximum(k_buf, np.float32(1e-4), out=p_buf)
+            t_buf /= p_buf
+            np.clip(t_buf, np.float32(-0.25), np.float32(1.25), out=t_buf)
+
+            size_w = np.ones(n, dtype=np.float32)
+            uniq_c, cnts = np.unique(p_item.y_sub, return_counts=True)
+            mean_sz = max(1.0, float(np.mean(cnts)))
+            max_lbl = max(int(np.max(p_item.y_sub)), 0)
+            sz_lut = np.ones(max_lbl + 1, dtype=np.float32)
+            for c, cnt in zip(uniq_c, cnts):
+                sz_lut[int(c)] = np.float32(np.clip((mean_sz / max(2.0, float(cnt))) ** 0.30, 0.70, 2.0))
+            size_w[p_item.S_m] = sz_lut[p_item.y_sub]
+
+            E_v = np.sqrt(np.maximum(E_mat[m_idx].astype(np.float32) * size_w, 1e-8))
+            np.outer(E_v, E_v, out=p_buf)
+            p_buf *= k_buf
+            p_buf *= M_m
+            p_buf *= np.float32(max(w_gls[m_idx], 1e-4))
+            den += p_buf
+            p_buf *= t_buf
+            num += p_buf
+
+        tau_0 = np.float32(max(1e-4, 0.04 * float(np.median(den[ri, ci]))))
+        H = np.clip((num + tau_0 * spec.s_knn_prior.astype(np.float32, copy=False)) / (den + tau_0), 0.0, 1.0).astype(
+            np.float64
+        )
+        np.fill_diagonal(H, 1.0)
+
+        # Stage 4 (Dense Fast): Spectral extraction, unknown-K selection, and pc-normal null gating
+        labels, k_hat, r_null, H_out = spectral_extract_and_select_k_fast(
+            H,
+            spec,
+            k_regime=k_regime,
+            k_target=k_target,
+            seed=seed,
+            diffuse_steps=2,
+            pool=pool,
+            w_part=w_gls,
+        )
 
     s_stab_comp = np.clip(0.55 * out.s_struct + 0.25 * (1.0 - p_switch) + 0.20 * margin_oob, 0.0, 1.0)
     s_scores = np.clip(0.88 * out.s_struct + 0.12 * (1.0 - p_switch), 0.0, 0.999)
@@ -273,11 +312,20 @@ def run_dmsc_gls(
         s_scores=s_scores,
         tiers=_finalize_tiers(s_stab_comp, out),
         p_conf_inlier=out.p_conf_inlier,
-        consensus_matrix=H_diff,
+        consensus_matrix=H_out,
         feature_weights=w_feat,
         r_null=float(r_null),
         is_null_like=bool(r_null < 1.15),
         status="SUCCESS",
-        diagnostics={"r_null": float(r_null), "M": M, "ess_w": float(1.0 / max(np.sum(w_gls**2), 1e-12))},
+        diagnostics={
+            "r_null": float(r_null),
+            "M": M,
+            "ess_w": float(1.0 / max(np.sum(w_gls**2), 1e-12)),
+            "anchor_mode": anchor_mode,
+            "n_anchors": m_anc,
+            "batch_detected": batch_detected,
+            "batch_info": batch_info,
+            "gls_mode": gls_mode,
+        },
         runtime_sec=float(time.perf_counter() - t0),
     )

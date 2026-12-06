@@ -1,4 +1,4 @@
-"""Unified runner API for DMS_EC, RC_GLS, and DMSC_GLS."""
+"""Unified runner API for DMS_EC, RC_GLS, PARES_ABGC, and DMSC_ABGC."""
 
 from __future__ import annotations
 
@@ -8,9 +8,14 @@ from typing import Any, Literal
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import DualScaleMultiMetricSpectral, run_dmsc_gls, run_rc_gls
+from .methods import (
+    DualScaleMultiMetricSpectral,
+    run_dmsc_abgc,
+    run_pares_abgc,
+    run_rc_gls,
+)
 
-MethodName = Literal["DMS_EC", "RC_GLS", "DMSC_GLS"]
+MethodName = Literal["DMS_EC", "RC_GLS", "PARES_ABGC", "DMSC_ABGC"]
 
 
 @dataclass
@@ -36,7 +41,7 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``DMS_EC``, ``RC_GLS``, or ``DMSC_GLS``."""
+    """Run ``DMS_EC``, ``RC_GLS``, ``PARES_ABGC``, or ``DMSC_ABGC``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
 
     if method == "DMS_EC":
@@ -75,9 +80,20 @@ def run_method(
             extra=res.diagnostics,
         )
 
-    if method == "DMSC_GLS":
+    if method == "PARES_ABGC":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
-        res = run_dmsc_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        res = run_pares_abgc(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        return MethodResult(
+            method=method,
+            labels=res.labels,
+            k_estimated=int(res.k_estimated),
+            runtime_sec=float(res.runtime_sec),
+            extra={**res.diagnostics, "feature_gates": res.feature_gates},
+        )
+
+    if method == "DMSC_ABGC":
+        k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
+        res = run_dmsc_abgc(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -89,7 +105,9 @@ def run_method(
             tiers=res.tiers,
             r_null=float(res.r_null),
             is_null_like=bool(res.is_null_like),
-            extra={**res.diagnostics, "feature_weights": res.feature_weights},
+            extra={**res.diagnostics, "regime_path": res.regime_path, "feature_weights": res.feature_weights},
         )
 
-    raise ValueError(f"Unknown method {method!r}. Expected 'DMS_EC', 'RC_GLS', or 'DMSC_GLS'.")
+    raise ValueError(
+        f"Unknown method {method!r}. Expected 'DMS_EC', 'RC_GLS', 'PARES_ABGC', or 'DMSC_ABGC'."
+    )

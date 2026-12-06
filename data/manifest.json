@@ -292,5 +292,26 @@
     "n_features": 22283,
     "k_true": 3,
     "source": "brentp_combat_py"
+  },
+  "covertype": {
+    "dataset_id": "covertype",
+    "n_samples": 581012,
+    "n_features": 54,
+    "k_true": 7,
+    "source": "uci_31_sklearn"
+  },
+  "dry_bean": {
+    "dataset_id": "dry_bean",
+    "n_samples": 13611,
+    "n_features": 16,
+    "k_true": 7,
+    "source": "uci_602"
+  },
+  "har": {
+    "dataset_id": "har",
+    "n_samples": 10299,
+    "n_features": 561,
+    "k_true": 6,
+    "source": "uci_240"
   }
 }

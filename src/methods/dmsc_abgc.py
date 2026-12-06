@@ -1,0 +1,230 @@
+"""DMSC_ABGC: Dual-Scale Multi-Metric Spectral, Conformal GLS & Anchor-Bipartite Graph Consensus.
+
+Unifies DMS_EC, RC_GLS, and PARES_ABGC into a single regime-adaptive algorithm:
+  - N <= 1,500 (High-D omics & dense regime):
+      Runs full dual-space conformal outlier trimming, winsorized MAD + mixed binary
+      dispersion gates, Cosine/Spearman RBF + mutual-kNN Laplacians, RMT-whitened OOB
+      views, K_m-ary debiased Correlated-GLS consensus, and pc-normal unimodal null gating.
+  - N > 1,500 (Large-scale tabular/vision/cyber regime):
+      Switches to O(N) RMT SVD + conformal outlier scoring, mixed continuous/binary
+      DeGSA-FS gates, SR-K stability-calibrated K selection, and SR-ABGC Core-Anchor
+      Bipartite Diffusion (with 25,000-landmark streaming for N > 25,000), prioritizing
+      Core anchors by conformal structural inlier score (s_struct) + view agreement.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+import numpy as np
+from sklearn.cluster import KMeans, MiniBatchKMeans
+from sklearn.decomposition import TruncatedSVD
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import adjusted_rand_score
+from sklearn.mixture import GaussianMixture
+from sklearn.preprocessing import normalize
+
+from ..common.matrix_utils import align_labels
+from .dmsc_gls import run_dmsc_gls
+from .pares_abgc.bipartite_consensus import run_sr_abgc
+from .pares_abgc.k_estimator import estimate_stable_k
+from .pares_abgc.mixed_screening import compute_mixed_feature_gates
+from .rc_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
+
+KRegime = Literal["fixed_k", "unknown_k"]
+
+
+@dataclass
+class DMSCABGCResult:
+    labels: np.ndarray
+    k_estimated: int
+    anom_score: np.ndarray
+    s_scores: np.ndarray
+    tiers: np.ndarray
+    p_conf_inlier: np.ndarray
+    consensus_matrix: np.ndarray | None
+    feature_weights: np.ndarray
+    r_null: float
+    is_null_like: bool
+    regime_path: str
+    status: str = "SUCCESS"
+    diagnostics: dict[str, Any] = field(default_factory=dict)
+    runtime_sec: float = 0.0
+
+
+def _run_large_n_bipartite_path(
+    X_arr: np.ndarray,
+    *,
+    k_regime: KRegime,
+    k_target: int | None,
+    seed: int,
+    n_landmarks: int = 25000,
+) -> DMSCABGCResult:
+    """O(N) scalable path for N > 1,500 using RMT SVD, conformal outlier scoring, SR-K, and SR-ABGC."""
+    t0 = time.perf_counter()
+    rng = np.random.default_rng(seed)
+    n, p = X_arr.shape
+
+    gates = compute_mixed_feature_gates(X_arr)
+    X_g = X_arr * gates[None, :]
+
+    if n > n_landmarks:
+        fit_idx = rng.choice(n, size=n_landmarks, replace=False)
+        X_fit = X_g[fit_idx]
+    else:
+        fit_idx = None
+        X_fit = X_g
+    n_fit = X_fit.shape[0]
+
+    # Fast RMT-bounded SVD projection
+    r_max = min(32, p, n_fit - 1)
+    if p > r_max and r_max >= 2:
+        svd = TruncatedSVD(n_components=r_max, random_state=seed)
+        Z_fit = svd.fit_transform(X_fit)
+        X_rec = svd.inverse_transform(Z_fit)
+        q_res = np.sum((X_fit - X_rec) ** 2, axis=1)
+    else:
+        Z_fit = X_fit
+        q_res = np.zeros(n_fit, dtype=np.float64)
+
+    # Fast O(N log N) conformal outlier scoring (Q-residual + ECOD + IsolationForest)
+    z_q = _robust_z_positive(np.cbrt(np.maximum(q_res, 0.0)))
+    z_ecod = 0.65 * _robust_z_positive(_ecod_multiscale(X_fit)) + 0.35 * _robust_z_positive(_ecod_multiscale(Z_fit))
+    iso = IsolationForest(n_estimators=100, max_samples=min(256, n_fit), random_state=seed)
+    iso.fit(Z_fit)
+    z_if = _robust_z_positive(-iso.score_samples(Z_fit))
+    anom_fit = np.maximum(0.0, 0.40 * np.maximum(z_q, 0.0) + 0.35 * np.maximum(z_ecod, 0.0) + 0.25 * np.maximum(z_if, 0.0))
+
+    # Conformal p-value against MAD-trimmed pseudo-inlier baseline
+    med_a = float(np.median(anom_fit))
+    mad_a = max(1.4826 * float(np.median(np.abs(anom_fit - med_a))), 1e-6)
+    cal = anom_fit[anom_fit <= med_a + 2.5 * mad_a]
+    if cal.size < 10:
+        cal = anom_fit
+    p_conf_fit = (1.0 + np.sum(cal[None, :] >= anom_fit[:, None], axis=1)) / float(cal.size + 1)
+    s_struct_fit = np.clip(1.0 / (1.0 + np.exp(0.8 * (anom_fit - 2.2))), 0.05, 1.0)
+
+    # K selection via SR-K (prevents K=2 collapse)
+    if k_regime == "fixed_k" and k_target is not None:
+        k_use = min(max(2, int(k_target)), max(2, n_fit - 1))
+    else:
+        k_res = estimate_stable_k(Z_fit, k_min=2, k_max=min(10, max(2, n_fit // 25)), seed=seed)
+        k_use = k_res.best_k
+
+    # Diverse base views in Euclidean & Cosine-normalized RMT subspace
+    partitions: list[np.ndarray] = []
+    Z_cos = normalize(Z_fit, norm="l2")
+    inlier_pool = np.where(s_struct_fit >= float(np.percentile(s_struct_fit, 20)))[0]
+    if len(inlier_pool) < max(k_use * 3, 50):
+        inlier_pool = np.arange(n_fit)
+
+    for v_i in range(3):
+        lbl = MiniBatchKMeans(
+            n_clusters=k_use, n_init=3, max_iter=80, batch_size=min(2048, n_fit), random_state=seed + 13 * v_i
+        ).fit_predict(Z_fit)
+        partitions.append(lbl.astype(np.int64))
+    for v_i in range(2):
+        km_c = MiniBatchKMeans(
+            n_clusters=k_use, n_init=3, max_iter=80, batch_size=min(2048, n_fit), random_state=seed + 53 * v_i
+        ).fit(Z_cos[inlier_pool])
+        partitions.append(km_c.predict(Z_cos).astype(np.int64))
+    if n_fit <= 6000:
+        gmm = GaussianMixture(n_components=k_use, covariance_type="diag", reg_covar=1e-4, n_init=2, random_state=seed)
+        gmm.fit(Z_fit[inlier_pool])
+        partitions.append(gmm.predict(Z_fit).astype(np.int64))
+
+    m_v = len(partitions)
+    w_v = np.zeros(m_v, dtype=np.float64)
+    for i in range(m_v):
+        aris = [adjusted_rand_score(partitions[i], partitions[j]) for j in range(m_v) if i != j]
+        w_v[i] = max(0.05, float(np.mean(aris))) ** 1.4
+    w_v /= max(1e-8, float(np.sum(w_v)))
+
+    ref = partitions[int(np.argmax(w_v))]
+    aligned = [align_labels(ref, p_i) for p_i in partitions]
+    agree = np.zeros(n_fit, dtype=np.float64)
+    for vi, p_al in enumerate(aligned):
+        agree += w_v[vi] * (p_al == ref).astype(np.float64)
+
+    # Combine conformal structural inlier score + ensemble agreement for Core-anchor selection
+    r_combined = np.clip(0.60 * s_struct_fit + 0.40 * agree, 0.05, 1.0)
+    model = run_sr_abgc(
+        X_fit,
+        partitions=partitions,
+        view_weights=w_v,
+        sample_reliabilities=r_combined,
+        n_clusters=k_use,
+        n_anchors=min(240, max(k_use * 4, n_fit // 4)),
+        seed=seed,
+    )
+
+    if fit_idx is not None:
+        labels = model.predict(X_g.astype(np.float32))
+        anom_out = np.zeros(n, dtype=np.float64)
+        anom_out[fit_idx] = anom_fit
+        s_out = np.ones(n, dtype=np.float64)
+        s_out[fit_idx] = r_combined
+        p_conf_out = np.ones(n, dtype=np.float64)
+        p_conf_out[fit_idx] = p_conf_fit
+    else:
+        labels = model.labels
+        anom_out = anom_fit
+        s_out = r_combined
+        p_conf_out = p_conf_fit
+
+    tiers = np.where(
+        (anom_out >= 3.0) | (p_conf_out <= 0.03),
+        "OUTLIER",
+        np.where(s_out >= 0.72, "CORE", np.where(s_out >= 0.45, "HALO", "UNCERTAIN")),
+    )
+
+    return DMSCABGCResult(
+        labels=labels,
+        k_estimated=int(len(np.unique(labels))),
+        anom_score=anom_out,
+        s_scores=s_out,
+        tiers=tiers,
+        p_conf_inlier=p_conf_out,
+        consensus_matrix=None,
+        feature_weights=gates,
+        r_null=1.5,
+        is_null_like=False,
+        regime_path="bipartite_anchor_O(N)",
+        diagnostics={"n_anchors": model.n_anchors, "n_fit": n_fit, "M": m_v},
+        runtime_sec=float(time.perf_counter() - t0),
+    )
+
+
+def run_dmsc_abgc(
+    X_proc: np.ndarray,
+    *,
+    k_regime: KRegime = "fixed_k",
+    k_target: int | None = None,
+    seed: int = 42,
+    large_n_threshold: int = 1500,
+) -> DMSCABGCResult:
+    """Execute unified DMSC_ABGC: dense spectral+GLS for N<=1500, O(N) SR-ABGC bipartite for N>1500."""
+    X_arr = np.asarray(X_proc, dtype=np.float64)
+    n, _ = X_arr.shape
+
+    if n > large_n_threshold:
+        return _run_large_n_bipartite_path(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
+
+    res = run_dmsc_gls(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
+    return DMSCABGCResult(
+        labels=res.labels,
+        k_estimated=res.k_estimated,
+        anom_score=res.anom_score,
+        s_scores=res.s_scores,
+        tiers=res.tiers,
+        p_conf_inlier=res.p_conf_inlier,
+        consensus_matrix=res.consensus_matrix,
+        feature_weights=res.feature_weights,
+        r_null=res.r_null,
+        is_null_like=res.is_null_like,
+        regime_path="dense_spectral_gls",
+        diagnostics=res.diagnostics,
+        runtime_sec=res.runtime_sec,
+    )

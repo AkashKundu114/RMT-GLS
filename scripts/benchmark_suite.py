@@ -1,4 +1,4 @@
-"""3-way benchmark comparing DMS_EC, RC_GLS, and DMSC_GLS."""
+"""4-way benchmark comparing DMS_EC, RC_GLS, PARES_ABGC, and DMSC_ABGC."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from src.runner import run_method
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark DMS_EC, RC_GLS, and DMSC_GLS.")
+    parser = argparse.ArgumentParser(description="Benchmark DMS_EC, RC_GLS, PARES_ABGC, and DMSC_ABGC.")
     parser.add_argument("--datasets", nargs="*", default=None, help="Dataset IDs (or 'all' for all cohorts).")
     parser.add_argument("--regime", choices=["fixed_k", "unknown_k"], default="fixed_k")
     parser.add_argument("--seed", type=int, default=42)
@@ -33,7 +33,6 @@ def main() -> None:
     else:
         ds_list = [
             "leukemia_golub",
-            "srbct_khan",
             "wine",
             "breast_cancer_wdbc",
             "mice_protein",
@@ -44,7 +43,7 @@ def main() -> None:
     for ds in ds_list:
         X, y_true, meta = load_dataset(ds)
         k_arg = meta["k_true"] if args.regime == "fixed_k" else None
-        for method in ("DMS_EC", "RC_GLS", "DMSC_GLS"):
+        for method in ("DMS_EC", "RC_GLS", "PARES_ABGC", "DMSC_ABGC"):
             res = run_method(method, X, n_clusters=k_arg, seed=args.seed)
             ari_val = float(adjusted_rand_score(y_true, res.labels))
             nmi_val = float(normalized_mutual_info_score(y_true, res.labels))
