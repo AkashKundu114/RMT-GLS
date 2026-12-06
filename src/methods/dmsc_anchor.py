@@ -11,7 +11,7 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .dms_ec import compute_dual_feature_weights
+from .spec_dual import compute_dual_feature_weights
 from .dmsc_fast import (
     _silhouette_01_fast,
     _wanmi_fast,
@@ -19,9 +19,9 @@ from .dmsc_fast import (
     fast_rankdata_cols,
     solve_gls_weights,
 )
-from .rc_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
-from .rc_gls.outlier_engine import OutlierDecomposition
-from .rc_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
+from .confor_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
+from .confor_gls.outlier_engine import OutlierDecomposition
+from .confor_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
 
 
 def choose_anchor_count(n: int) -> int:

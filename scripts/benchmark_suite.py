@@ -1,4 +1,4 @@
-"""4-way benchmark comparing SpecDual, ConforGLS, ParesClust, and DynaSpec."""
+"""4-way benchmark comparing SpecDual, ConforGLS, ParesClust, and AdaptiveSpec."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from src.runner import run_method
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark SpecDual, ConforGLS, ParesClust, and DynaSpec.")
+    parser = argparse.ArgumentParser(description="Benchmark SpecDual, ConforGLS, ParesClust, and AdaptiveSpec.")
     parser.add_argument("--datasets", nargs="*", default=None, help="Dataset IDs (or 'all' for all cohorts).")
     parser.add_argument("--regime", choices=["fixed_k", "unknown_k"], default="fixed_k")
     parser.add_argument("--seed", type=int, default=42)
@@ -43,7 +43,7 @@ def main() -> None:
     for ds in ds_list:
         X, y_true, meta = load_dataset(ds)
         k_arg = meta["k_true"] if args.regime == "fixed_k" else None
-        for method in ("SpecDual", "ConforGLS", "ParesClust", "DynaSpec"):
+        for method in ("SpecDual", "ConforGLS", "ParesClust", "AdaptiveSpec"):
             res = run_method(method, X, n_clusters=k_arg, seed=args.seed)
             ari_val = float(adjusted_rand_score(y_true, res.labels))
             nmi_val = float(normalized_mutual_info_score(y_true, res.labels))

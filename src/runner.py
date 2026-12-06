@@ -1,4 +1,4 @@
-"""Unified runner API for SpecDual, ConforGLS, ParesClust, and DynaSpec."""
+"""Unified runner API for SpecDual, ConforGLS, ParesClust, and AdaptiveSpec."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from typing import Any, Literal
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import SpecDual, run_confor_gls, run_dyna_spec, run_pares_clust
+from .methods import SpecDual, run_confor_gls, run_adaptive_spec, run_pares_clust
 
-MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "DynaSpec"]
+MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "AdaptiveSpec"]
 
 
 @dataclass
@@ -36,7 +36,7 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, or ``DynaSpec``."""
+    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, or ``AdaptiveSpec``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
 
     if method == "SpecDual":
@@ -86,9 +86,9 @@ def run_method(
             extra={**res.diagnostics, "feature_gates": res.feature_gates},
         )
 
-    if method == "DynaSpec":
+    if method == "AdaptiveSpec":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
-        res = run_dyna_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        res = run_adaptive_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -104,5 +104,5 @@ def run_method(
         )
 
     raise ValueError(
-        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', or 'DynaSpec'."
+        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', or 'AdaptiveSpec'."
     )

@@ -17,15 +17,15 @@ from sklearn.ensemble import IsolationForest
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .dms_ec import (
+from .spec_dual import (
     _pearson_cosine_distance,
     _winsorize_continuous,
     compute_dual_feature_weights,
 )
-from .rc_gls.consensus_solver import _finalize_tiers
-from .rc_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
-from .rc_gls.outlier_engine import OutlierDecomposition, _robust_z_positive
-from .rc_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
+from .confor_gls.consensus_solver import _finalize_tiers
+from .confor_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
+from .confor_gls.outlier_engine import OutlierDecomposition, _robust_z_positive
+from .confor_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
 
 
 def fast_rankdata_cols(X: np.ndarray) -> np.ndarray:
