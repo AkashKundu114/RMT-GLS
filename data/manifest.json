@@ -1,0 +1,296 @@
+{
+  "breast_chin": {
+    "dataset_id": "breast_chin",
+    "n_samples": 118,
+    "n_features": 22215,
+    "k_true": 2,
+    "source": "core"
+  },
+  "cns_pomeroy": {
+    "dataset_id": "cns_pomeroy",
+    "n_samples": 60,
+    "n_features": 7129,
+    "k_true": 2,
+    "source": "core"
+  },
+  "colon_alon": {
+    "dataset_id": "colon_alon",
+    "n_samples": 62,
+    "n_features": 2000,
+    "k_true": 2,
+    "source": "core"
+  },
+  "dlbcl_shipp": {
+    "dataset_id": "dlbcl_shipp",
+    "n_samples": 77,
+    "n_features": 5469,
+    "k_true": 2,
+    "source": "core"
+  },
+  "gcm_ramaswamy": {
+    "dataset_id": "gcm_ramaswamy",
+    "n_samples": 190,
+    "n_features": 16063,
+    "k_true": 14,
+    "source": "core"
+  },
+  "leukemia_golub": {
+    "dataset_id": "leukemia_golub",
+    "n_samples": 72,
+    "n_features": 7129,
+    "k_true": 2,
+    "source": "core"
+  },
+  "lung_bhattacharjee": {
+    "dataset_id": "lung_bhattacharjee",
+    "n_samples": 203,
+    "n_features": 12600,
+    "k_true": 5,
+    "source": "core"
+  },
+  "lung_gordon": {
+    "dataset_id": "lung_gordon",
+    "n_samples": 181,
+    "n_features": 12533,
+    "k_true": 2,
+    "source": "core"
+  },
+  "lymphoma3_alizadeh": {
+    "dataset_id": "lymphoma3_alizadeh",
+    "n_samples": 66,
+    "n_features": 4026,
+    "k_true": 3,
+    "source": "core"
+  },
+  "mll_armstrong": {
+    "dataset_id": "mll_armstrong",
+    "n_samples": 72,
+    "n_features": 12582,
+    "k_true": 3,
+    "source": "core"
+  },
+  "prostate_singh": {
+    "dataset_id": "prostate_singh",
+    "n_samples": 102,
+    "n_features": 12600,
+    "k_true": 2,
+    "source": "core"
+  },
+  "srbct_khan": {
+    "dataset_id": "srbct_khan",
+    "n_samples": 83,
+    "n_features": 2308,
+    "k_true": 4,
+    "source": "core"
+  },
+  "tcga_pancan_uci401": {
+    "dataset_id": "tcga_pancan_uci401",
+    "n_samples": 801,
+    "n_features": 20531,
+    "k_true": 5,
+    "source": "core"
+  },
+  "arrhythmia": {
+    "dataset_id": "arrhythmia",
+    "n_samples": 452,
+    "n_features": 279,
+    "k_true": 13,
+    "source": "expanded"
+  },
+  "breast_cancer_wdbc": {
+    "dataset_id": "breast_cancer_wdbc",
+    "n_samples": 569,
+    "n_features": 30,
+    "k_true": 2,
+    "source": "expanded"
+  },
+  "dermatology": {
+    "dataset_id": "dermatology",
+    "n_samples": 366,
+    "n_features": 34,
+    "k_true": 6,
+    "source": "expanded"
+  },
+  "digits_10c": {
+    "dataset_id": "digits_10c",
+    "n_samples": 1797,
+    "n_features": 64,
+    "k_true": 10,
+    "source": "expanded"
+  },
+  "ionosphere": {
+    "dataset_id": "ionosphere",
+    "n_samples": 351,
+    "n_features": 34,
+    "k_true": 2,
+    "source": "expanded"
+  },
+  "thyroid_ann": {
+    "dataset_id": "thyroid_ann",
+    "n_samples": 3772,
+    "n_features": 21,
+    "k_true": 3,
+    "source": "expanded"
+  },
+  "wine": {
+    "dataset_id": "wine",
+    "n_samples": 178,
+    "n_features": 13,
+    "k_true": 3,
+    "source": "expanded"
+  },
+  "breast_vantveer": {
+    "dataset_id": "breast_vantveer",
+    "n_samples": 97,
+    "n_features": 24188,
+    "k_true": 2,
+    "source": "openml_v2"
+  },
+  "lymphoma9": {
+    "dataset_id": "lymphoma9",
+    "n_samples": 96,
+    "n_features": 4026,
+    "k_true": 9,
+    "source": "openml_v3"
+  },
+  "mice_protein": {
+    "dataset_id": "mice_protein",
+    "n_samples": 1080,
+    "n_features": 83,
+    "k_true": 8,
+    "source": "openml_v3"
+  },
+  "gli": {
+    "dataset_id": "gli",
+    "n_samples": 85,
+    "n_features": 22283,
+    "k_true": 2,
+    "source": "openml_45089"
+  },
+  "ovarian": {
+    "dataset_id": "ovarian",
+    "n_samples": 253,
+    "n_features": 15154,
+    "k_true": 2,
+    "source": "openml_45098"
+  },
+  "smk": {
+    "dataset_id": "smk",
+    "n_samples": 187,
+    "n_features": 19993,
+    "k_true": 2,
+    "source": "openml_45100"
+  },
+  "arcene": {
+    "dataset_id": "arcene",
+    "n_samples": 200,
+    "n_features": 10000,
+    "k_true": 2,
+    "source": "openml_1458"
+  },
+  "parkinsons": {
+    "dataset_id": "parkinsons",
+    "n_samples": 195,
+    "n_features": 22,
+    "k_true": 2,
+    "source": "openml_1488"
+  },
+  "ap_colon_lung": {
+    "dataset_id": "ap_colon_lung",
+    "n_samples": 412,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1126"
+  },
+  "ap_ovary_lung": {
+    "dataset_id": "ap_ovary_lung",
+    "n_samples": 324,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1140"
+  },
+  "ap_ovary_kidney": {
+    "dataset_id": "ap_ovary_kidney",
+    "n_samples": 458,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1149"
+  },
+  "ap_prostate_ovary": {
+    "dataset_id": "ap_prostate_ovary",
+    "n_samples": 267,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1152"
+  },
+  "ap_prostate_lung": {
+    "dataset_id": "ap_prostate_lung",
+    "n_samples": 195,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1155"
+  },
+  "ap_lung_kidney": {
+    "dataset_id": "ap_lung_kidney",
+    "n_samples": 386,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1163"
+  },
+  "ap_breast_prostate": {
+    "dataset_id": "ap_breast_prostate",
+    "n_samples": 413,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1122"
+  },
+  "ap_breast_kidney": {
+    "dataset_id": "ap_breast_kidney",
+    "n_samples": 604,
+    "n_features": 10935,
+    "k_true": 2,
+    "source": "openml_1158"
+  },
+  "lung_gse31210": {
+    "dataset_id": "lung_gse31210",
+    "n_samples": 226,
+    "n_features": 24,
+    "k_true": 2,
+    "source": "openml_1412"
+  },
+  "ecoli": {
+    "dataset_id": "ecoli",
+    "n_samples": 336,
+    "n_features": 7,
+    "k_true": 8,
+    "source": "openml_39"
+  },
+  "qsar_biodeg": {
+    "dataset_id": "qsar_biodeg",
+    "n_samples": 1055,
+    "n_features": 41,
+    "k_true": 2,
+    "source": "openml_1494"
+  },
+  "mol_promoters": {
+    "dataset_id": "mol_promoters",
+    "n_samples": 106,
+    "n_features": 228,
+    "k_true": 2,
+    "source": "openml_164"
+  },
+  "chemo_taxane": {
+    "dataset_id": "chemo_taxane",
+    "n_samples": 159,
+    "n_features": 61359,
+    "k_true": 2,
+    "source": "openml_1085"
+  },
+  "bladderbatch": {
+    "dataset_id": "bladderbatch",
+    "n_samples": 57,
+    "n_features": 22283,
+    "k_true": 3,
+    "source": "brentp_combat_py"
+  }
+}
