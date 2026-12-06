@@ -1,4 +1,4 @@
-"""Test suite for DMS_EC, RC_GLS, PARES_ABGC, DMSC_ABGC, and unified dataset loader."""
+"""Test suite for SpecDual, ConforGLS, ParesClust, DynaSpec, and unified dataset loader."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def test_dataset_inventory() -> None:
 
 def test_spectral_methods_on_heavytail() -> None:
     X, y, meta = load_dataset("synth_v3_heavytail")
-    for method in ("DMS_EC", "RC_GLS", "DMSC_ABGC"):
+    for method in ("SpecDual", "ConforGLS", "DynaSpec"):
         res_fixed = run_method(method, X, n_clusters=meta["k_true"], seed=42)
         assert len(res_fixed.labels) == X.shape[0]
         assert res_fixed.k_estimated == meta["k_true"]
@@ -46,11 +46,11 @@ def test_spectral_methods_on_heavytail() -> None:
         assert res_unk.k_estimated >= 2
 
 
-def test_pares_abgc_and_dmsc_abgc_large_n_scaling() -> None:
+def test_pares_clust_and_dyna_spec_large_n_scaling() -> None:
     X, y = make_blobs(n_samples=20000, n_features=20, centers=4, cluster_std=1.0, random_state=42)
-    for method in ("PARES_ABGC", "DMSC_ABGC"):
+    for method in ("ParesClust", "DynaSpec"):
         res = run_method(method, X, n_clusters=4, seed=42)
         assert res.runtime_sec < 15.0
         assert adjusted_rand_score(y, res.labels) > 0.90
-        if method == "DMSC_ABGC":
+        if method == "DynaSpec":
             assert res.extra["regime_path"] == "bipartite_anchor_O(N)"

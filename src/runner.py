@@ -1,4 +1,4 @@
-"""Unified runner API for DMS_EC, RC_GLS, PARES_ABGC, and DMSC_ABGC."""
+"""Unified runner API for SpecDual, ConforGLS, ParesClust, and DynaSpec."""
 
 from __future__ import annotations
 
@@ -8,14 +8,9 @@ from typing import Any, Literal
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import (
-    DualScaleMultiMetricSpectral,
-    run_dmsc_abgc,
-    run_pares_abgc,
-    run_rc_gls,
-)
+from .methods import SpecDual, run_confor_gls, run_dyna_spec, run_pares_clust
 
-MethodName = Literal["DMS_EC", "RC_GLS", "PARES_ABGC", "DMSC_ABGC"]
+MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "DynaSpec"]
 
 
 @dataclass
@@ -41,11 +36,11 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``DMS_EC``, ``RC_GLS``, ``PARES_ABGC``, or ``DMSC_ABGC``."""
+    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, or ``DynaSpec``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
 
-    if method == "DMS_EC":
-        model = DualScaleMultiMetricSpectral(variant="full")
+    if method == "SpecDual":
+        model = SpecDual(variant="full")
         model.fit(X_proc, n_clusters=n_clusters, seed=seed)
         labels = model.predict_labels()
         rel = model.get_reliability()
@@ -63,9 +58,9 @@ def run_method(
             },
         )
 
-    if method == "RC_GLS":
+    if method == "ConforGLS":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
-        res = run_rc_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        res = run_confor_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -80,9 +75,9 @@ def run_method(
             extra=res.diagnostics,
         )
 
-    if method == "PARES_ABGC":
+    if method == "ParesClust":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
-        res = run_pares_abgc(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        res = run_pares_clust(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -91,9 +86,9 @@ def run_method(
             extra={**res.diagnostics, "feature_gates": res.feature_gates},
         )
 
-    if method == "DMSC_ABGC":
+    if method == "DynaSpec":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
-        res = run_dmsc_abgc(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+        res = run_dyna_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -109,5 +104,5 @@ def run_method(
         )
 
     raise ValueError(
-        f"Unknown method {method!r}. Expected 'DMS_EC', 'RC_GLS', 'PARES_ABGC', or 'DMSC_ABGC'."
+        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', or 'DynaSpec'."
     )

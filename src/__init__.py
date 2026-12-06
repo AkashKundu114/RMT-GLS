@@ -1,28 +1,24 @@
-"""DMSC-ABGC Unified Consensus Clustering Suite."""
+"""DynaSpec Unified Consensus Clustering Suite."""
 
 from .methods import (
-    DMSCABGCResult,
-    DMSCGLSResult,
-    DualScaleMultiMetricSpectral,
-    PARESABGCResult,
-    RCGLSResult,
-    run_dmsc_abgc,
-    run_dmsc_gls,
-    run_pares_abgc,
-    run_rc_gls,
+    ConforGLSResult,
+    DynaSpecResult,
+    ParesClustResult,
+    SpecDual,
+    run_confor_gls,
+    run_dyna_spec,
+    run_pares_clust,
 )
 from .runner import MethodResult, run_method
 
 __all__ = [
-    "DualScaleMultiMetricSpectral",
-    "RCGLSResult",
-    "run_rc_gls",
-    "PARESABGCResult",
-    "run_pares_abgc",
-    "DMSCGLSResult",
-    "run_dmsc_gls",
-    "DMSCABGCResult",
-    "run_dmsc_abgc",
+    "SpecDual",
+    "ConforGLSResult",
+    "run_confor_gls",
+    "ParesClustResult",
+    "run_pares_clust",
+    "DynaSpecResult",
+    "run_dyna_spec",
     "MethodResult",
     "run_method",
 ]

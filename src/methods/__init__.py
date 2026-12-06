@@ -1,19 +1,18 @@
-"""Scientific clustering methods: DMS_EC, RC_GLS, PARES_ABGC, and DMSC_ABGC."""
+"""Clustering methods: SpecDual, ConforGLS, ParesClust, and DynaSpec."""
 
-from .dmsc_abgc import DMSCABGCResult, run_dmsc_abgc
-from .dmsc_gls import DMSCGLSResult, run_dmsc_gls
-from .dms_ec import SpecDualEC as DualScaleMultiMetricSpectral
-from .pares_abgc import PARESABGCResult, run_pares_abgc
-from .rc_gls import RCGLSResult, run_rc_gls
+from .confor_gls import RCGLSResult as ConforGLSResult
+from .confor_gls import run_rc_gls as run_confor_gls
+from .dyna_spec import DynaSpecResult, run_dyna_spec
+from .pares_clust import PARESABGCResult as ParesClustResult
+from .pares_clust import run_pares_abgc as run_pares_clust
+from .spec_dual import SpecDualEC as SpecDual
 
 __all__ = [
-    "DualScaleMultiMetricSpectral",
-    "RCGLSResult",
-    "run_rc_gls",
-    "PARESABGCResult",
-    "run_pares_abgc",
-    "DMSCGLSResult",
-    "run_dmsc_gls",
-    "DMSCABGCResult",
-    "run_dmsc_abgc",
+    "SpecDual",
+    "ConforGLSResult",
+    "run_confor_gls",
+    "ParesClustResult",
+    "run_pares_clust",
+    "DynaSpecResult",
+    "run_dyna_spec",
 ]

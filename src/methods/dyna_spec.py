@@ -28,16 +28,16 @@ from sklearn.preprocessing import normalize
 
 from ..common.matrix_utils import align_labels
 from .dmsc_gls import run_dmsc_gls
-from .pares_abgc.bipartite_consensus import run_sr_abgc
-from .pares_abgc.k_estimator import estimate_stable_k
-from .pares_abgc.mixed_screening import compute_mixed_feature_gates
-from .rc_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
+from .pares_clust.bipartite_consensus import run_sr_abgc
+from .pares_clust.k_estimator import estimate_stable_k
+from .pares_clust.mixed_screening import compute_mixed_feature_gates
+from .confor_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
 
 KRegime = Literal["fixed_k", "unknown_k"]
 
 
 @dataclass
-class DMSCABGCResult:
+class DynaSpecResult:
     labels: np.ndarray
     k_estimated: int
     anom_score: np.ndarray
@@ -61,7 +61,7 @@ def _run_large_n_bipartite_path(
     k_target: int | None,
     seed: int,
     n_landmarks: int = 25000,
-) -> DMSCABGCResult:
+) -> DynaSpecResult:
     """O(N) scalable path for N > 1,500 using RMT SVD, conformal outlier scoring, SR-K, and SR-ABGC."""
     t0 = time.perf_counter()
     rng = np.random.default_rng(seed)
@@ -180,7 +180,7 @@ def _run_large_n_bipartite_path(
         np.where(s_out >= 0.72, "CORE", np.where(s_out >= 0.45, "HALO", "UNCERTAIN")),
     )
 
-    return DMSCABGCResult(
+    return DynaSpecResult(
         labels=labels,
         k_estimated=int(len(np.unique(labels))),
         anom_score=anom_out,
@@ -197,14 +197,14 @@ def _run_large_n_bipartite_path(
     )
 
 
-def run_dmsc_abgc(
+def run_dyna_spec(
     X_proc: np.ndarray,
     *,
     k_regime: KRegime = "fixed_k",
     k_target: int | None = None,
     seed: int = 42,
     large_n_threshold: int = 1500,
-) -> DMSCABGCResult:
+) -> DynaSpecResult:
     """Execute unified DMSC_ABGC: dense spectral+GLS for N<=1500, O(N) SR-ABGC bipartite for N>1500."""
     X_arr = np.asarray(X_proc, dtype=np.float64)
     n, _ = X_arr.shape
@@ -213,7 +213,7 @@ def run_dmsc_abgc(
         return _run_large_n_bipartite_path(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
 
     res = run_dmsc_gls(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
-    return DMSCABGCResult(
+    return DynaSpecResult(
         labels=res.labels,
         k_estimated=res.k_estimated,
         anom_score=res.anom_score,
