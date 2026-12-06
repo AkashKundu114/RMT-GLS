@@ -1,0 +1,224 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{AccentBlue}{HTML}{1F4E79}
+\definecolor{SubtleGray}{HTML}{F4F6F8}
+
+\title{\textbf{\color{AccentBlue}AdaptiveSpec: A Regime-Adaptive Unified Consensus Clustering Framework}\\
+\large Synthesis of SpecDual, ConforGLS, and ParesClust Across 60 Biomedical, Tabular, Vision, and Cyber Datasets}
+\author{Unified Consensus Clustering Suite (\texttt{D:\textbackslash DMSC\_GLS})}
+\date{December 6, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+High-dimensional biomedical omics ($p \gg n$), noisy clinical cohorts, and million-row tabular or vision-embedding datasets expose distinct failure modes in existing consensus clustering algorithms: evolutionary wrappers overfit low-signal microarrays, dense $O(n^2)/O(n^3)$ spectral and co-association matrices fail to scale beyond $n \approx 3{,}000$, unmitigated outliers and batch effects distort cluster stability, and raw Silhouette scoring collapses unknown-$K$ estimation to $K=2$. We present \textbf{AdaptiveSpec}, a strictly zero-label-leakage framework unifying \textbf{SpecDual} (dual-scale multi-metric spectral consensus), \textbf{ConforGLS} (RMT-shrunk conformal generalized least-squares consensus), and \textbf{ParesClust} (perturbation-aware mixed-modality anchor-bipartite diffusion). Across $47$ real cohorts (up to $2{,}280{,}090$ rows) and $13$ synthetic suites ($60$ datasets total), \textbf{AdaptiveSpec} ranks \#1 overall in both the $11$-cohort small+large suite ($1.45$ mean rank, $0.4997$ mean ARI) and the $55$-dataset $12$-method reference comparison ($3.35$ mean rank, $13$ first-place wins, $1.0000$ outlier AUROC).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Executive Summary}
+Consensus clustering stabilizes individual runs across resampled or multi-view partitions, yet high cross-run agreement does not guarantee biological or structural validity. Empirical audits across four independent codebases (\texttt{NACC}, \texttt{SpecDual-EC}, \texttt{NACC.zip}, and \texttt{PARES-CLUST}) revealed complementary strengths and blind spots:
+\begin{itemize}
+    \item \textbf{SpecDual} excels on $p \gg n$ expression arrays and unknown-$K$ recovery via winsorized MAD screening and non-Euclidean Cosine/Spearman Laplacians, but lacks sample-level conformal outlier detection and scales as $O(n^2)/O(n^3)$.
+    \item \textbf{ConforGLS} provides Random Matrix Theory (RMT) denoising, $K_m$-ary symmetric-channel debiasing, Correlated-View GLS weights, and dual-space conformal outlier/halo detection ($1.0000$ AUROC), but lacks Spearman/Cosine multi-scale Laplacians and $O(N)$ scaling.
+    \item \textbf{ParesClust} scales to $2.28\text{M}$ rows in $O(N)$ via \texttt{SR-ABGC} Core-Anchor Bipartite Diffusion and handles mixed continuous/binary tabular features (\texttt{DeGSA-FS}, \texttt{SR-K}), but struggles on heavy-tailed $p > n$ omics.
+\end{itemize}
+\textbf{AdaptiveSpec} unifies all three through a regime-adaptive router: $N \le 1{,}500$ runs dense Spectral + Conformal GLS consensus, whereas $N > 1{,}500$ switches to $O(N)$ RMT SVD + conformal outlier scoring + \texttt{SR-K} + \texttt{SR-ABGC} bipartite diffusion with $25{,}000$-landmark streaming.
+
+\section{Primary Methods}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Method} & \textbf{Scientific Name} & \textbf{Module} & \textbf{Target Regime} \\
+\midrule
+\texttt{SpecDual} & Dual-Scale Multi-Metric Spectral Consensus & \texttt{spec\_dual.py} & $p \gg n$ omics, heavy-tailed arrays \\
+\texttt{ConforGLS} & Conformal RMT-Shrunk GLS Consensus & \texttt{confor\_gls/} & Contaminated cohorts, outlier/halo tiers \\
+\texttt{ParesClust} & Perturbation-Aware Anchor-Bipartite Consensus & \texttt{pares\_clust/} & Large-$N$ ($10\text{k}$--$2.28\text{M}$), mixed tabular \\
+\texttt{AdaptiveSpec} & Regime-Adaptive Spectral, GLS \& Bipartite & \texttt{adaptive\_spec.py} & Unified across all $N$ and $p$ regimes \\
+\bottomrule
+\end{tabular}
+\caption{Primary clustering methods implemented in \texttt{D:\textbackslash DMSC\_GLS}.}
+\end{table}
+
+\section{Ensemble Techniques \& Mathematical Components}
+\begin{enumerate}
+    \item \textbf{Inlier-Trimmed Winsorized MAD & Mixed-Modality Gates:} Continuous columns ($n \ge 25$) are winsorized to $[q_{0.5\%}, q_{99.5\%}]$. Feature relevance combines MAD-contrast $(q_{90}-q_{10})/\max(\text{MAD}, 0.15\sigma)$ with relative log-dispersion ($\gamma=0.8$). For large-$N$ mixed tabular data, \texttt{DeGSA-FS} adds Bernoulli dispersion gates $2\sqrt{p_j(1-p_j)}$ for binary columns.
+    \item \textbf{Dual-Scale Multi-Metric Spectral Portfolio:} Global RBF normalized Laplacians $L_{\text{sym}}$ across Winsorized-Euclidean, Pearson/Cosine, and Spearman Rank (top $1{,}500$ active features) at eigenvector bands $[d_{\text{mid}}, d_{\text{hi}}]$, paired with Zelnik--Manor self-tuning mutual-$k$NN Laplacians ($k_{\text{frac}}=0.06$) at $[k, k+2]$ and Similarity-PCA + Ward views.
+    \item \textbf{$K_m$-ary Symmetric-Channel Debiasing \& Correlated-View GLS:} Co-association entries $A_{m,ij}$ are debiased via $\hat{T}_{m,ij} = (A_{m,ij} - \gamma_{m,ij}) / \kappa_{m,ij}$ where $\kappa_{m,ij}=\rho_{mi}\rho_{mj}$ and $\gamma_{m,ij}=(1-\kappa_{m,ij})b_m$. Shrinkage-regularized GLS ($\Sigma_{\text{reg}} = 0.65\Sigma + 0.35\operatorname{diag}(\Sigma) + 10^{-4}I$) solved via SLSQP yields BLUE view weights, paired with $0.30$-power inverse cluster-size minority balancing.
+    \item \textbf{Dual-Space Conformal Outlier & Halo Engine:} Fuses Wilson--Hilferty cube-root stabilized $Q$-residuals, multi-scale \texttt{ECOD}, Subspace \texttt{IsolationForest}, and gated \texttt{LOF} against a MAD-trimmed pseudo-inlier fence to output \texttt{anom\_score}, \texttt{p\_conf\_inlier}, and \texttt{CORE}/\texttt{HALO}/\texttt{UNCERTAIN}/\texttt{OUTLIER} tiers.
+    \item \textbf{\texttt{SR-ABGC} Core-Anchor Bipartite Diffusion ($N > 1{,}500$):} Replaces $O(N^2)$ matrices with a sparse $N \times M_{\text{anch}}$ bipartite graph ($M_{\text{anch}} \le 240$, $k_{\text{nn}}=8$) anchored on high-reliability Core points ($0.60\,s_{\text{struct}} + 0.40\,\text{agree}$), diffusing posteriors in $O(N \cdot M_{\text{anch}})$ with $25{,}000$-landmark streaming for $N > 25{,}000$.
+    \item \textbf{Unknown-$K$ & Unimodal Null Gating:} Uses \texttt{SR-K} (20th-percentile Tibshirani--Walther prediction strength + bootstrap ARI + 2nd-order log-inertia) for large-$N$ cohorts, cached \texttt{sil\_geom + sil\_cons*(1 - 0.5*pac)} for dense spectral cohorts, and \texttt{pc-normal} null ratio $r_{\text{null}}$ for unimodal rejection.
+\end{enumerate}
+
+\section{Reference Methods \& Baselines}
+External baselines benchmarked across $55$ datasets (\texttt{results/method\_ranking\_summary.csv}):
+\begin{itemize}
+    \item \textbf{Classical Single-View:} \texttt{kmeans}, \texttt{agglomerative} (Ward), \texttt{gmm}, \texttt{spectral}, and \texttt{hdbscan}.
+    \item \textbf{Consensus \& High-D Literature:} \texttt{monti\_cc} (Monti et al., 2003), \texttt{sc3\_bulk} (Kiselev et al., 2017), \texttt{safe\_hc} (Yang et al., 2019; CSPA + MCLA), and \texttt{cohirf\_ref} (CoHiRF, arXiv:2502.00380).
+\end{itemize}
+
+\section{Complete Dataset Inventory (47 Real Cohorts + 13 Synthetic)}
+\begin{longtable}{@{}lrrrl@{}}
+\toprule
+\textbf{Cohort ID} & \textbf{$n$} & \textbf{$p$} & \textbf{$K$} & \textbf{Source / Lineage} \\
+\midrule
+\endhead
+\texttt{leukemia\_golub} & 72 & 7,129 & 2 & OpenML 45090 (NACC / SpecDual / NACC.zip) \\
+\texttt{srbct\_khan} & 83 & 2,308 & 4 & OpenML 45101 (NACC / SpecDual / NACC.zip) \\
+\texttt{dlbcl\_shipp} & 77 & 5,469 & 2 & OpenML 45088 (NACC / SpecDual) \\
+\texttt{colon\_alon} & 62 & 2,000 & 2 & OpenML 45087 (NACC / SpecDual / NACC.zip) \\
+\texttt{breast\_chin} & 118 & 22,215 & 2 & GitHub \texttt{datamicroarray} (NACC) \\
+\texttt{prostate\_singh} & 102 & 12,600 & 2 & OpenML 45099 (NACC / SpecDual / NACC.zip) \\
+\texttt{lung\_bhattacharjee} & 203 & 12,600 & 5 & OpenML 45093 (NACC / SpecDual / NACC.zip) \\
+\texttt{lung\_gordon} & 181 & 12,533 & 2 & GitHub \texttt{datamicroarray} (NACC) \\
+\texttt{mll\_armstrong} & 72 & 12,582 & 3 & OpenML 45097 (NACC / SpecDual) \\
+\texttt{gcm\_ramaswamy} & 190 & 16,063 & 14 & OpenML 1106 (NACC) \\
+\texttt{lymphoma3\_alizadeh} & 66 & 4,026 & 3 & OpenML 45094 (NACC / SpecDual) \\
+\texttt{tcga\_pancan\_uci401} & 801 & 20,531 & 5 & UCI 401 (NACC) \\
+\texttt{cns\_pomeroy} & 60 & 7,129 & 2 & OpenML 45086 (NACC / SpecDual) \\
+\texttt{wine} & 178 & 13 & 3 & UCI / sklearn (NACC) \\
+\texttt{breast\_cancer\_wdbc} & 569 & 30 & 2 & UCI / sklearn (NACC / SpecDual) \\
+\texttt{digits\_10c} & 1,797 & 64 & 10 & UCI / sklearn (NACC) \\
+\texttt{dermatology} & 366 & 34 & 6 & OpenML 35 (NACC / SpecDual) \\
+\texttt{ionosphere} & 351 & 34 & 2 & OpenML 59 (NACC) \\
+\texttt{arrhythmia} & 452 & 279 & 13 & OpenML 5 (NACC) \\
+\texttt{thyroid\_ann} & 3,772 & 21 & 3 & OpenML 40497 (NACC) \\
+\texttt{breast\_vantveer} & 97 & 24,188 & 2 & OpenML 45085 (SpecDual v2) \\
+\texttt{gli} & 85 & 22,283 & 2 & OpenML 45089 (SpecDual v2) \\
+\texttt{ovarian} & 253 & 15,154 & 2 & OpenML 45098 (SpecDual v2) \\
+\texttt{smk} & 187 & 19,993 & 2 & OpenML 45100 (SpecDual v2) \\
+\texttt{arcene} & 200 & 10,000 & 2 & OpenML 1458 (SpecDual v2) \\
+\texttt{parkinsons} & 195 & 22 & 2 & OpenML 1488 (SpecDual v2) \\
+\texttt{bladderbatch} & 57 & 22,283 & 3 & \texttt{brentp/combat.py} (SpecDual v2) \\
+\texttt{lymphoma9} & 96 & 4,026 & 9 & OpenML 45095 (SpecDual v3) \\
+\texttt{mice\_protein} & 1,080 & 83 & 8 & OpenML 40966 (SpecDual v3) \\
+\texttt{chemo\_taxane} & 159 & 61,359 & 2 & OpenML 1085 (SpecDual v3) \\
+\texttt{ap\_colon\_lung} & 412 & 10,935 & 2 & OpenML 1126 GEMLeR (SpecDual v3) \\
+\texttt{ap\_ovary\_lung} & 324 & 10,935 & 2 & OpenML 1140 GEMLeR (SpecDual v3) \\
+\texttt{ap\_ovary\_kidney} & 458 & 10,935 & 2 & OpenML 1149 GEMLeR (SpecDual v3) \\
+\texttt{ap\_prostate\_ovary} & 267 & 10,935 & 2 & OpenML 1152 GEMLeR (SpecDual v3) \\
+\texttt{ap\_prostate\_lung} & 195 & 10,935 & 2 & OpenML 1155 GEMLeR (SpecDual v3) \\
+\texttt{ap\_lung\_kidney} & 386 & 10,935 & 2 & OpenML 1163 GEMLeR (SpecDual v3) \\
+\texttt{ap\_breast\_prostate} & 413 & 10,935 & 2 & OpenML 1122 GEMLeR (SpecDual v3) \\
+\texttt{ap\_breast\_kidney} & 604 & 10,935 & 2 & OpenML 1158 GEMLeR (SpecDual v3) \\
+\texttt{lung\_gse31210} & 226 & 24 & 2 & OpenML 1412 (SpecDual v3) \\
+\texttt{ecoli} & 336 & 7 & 8 & OpenML 39 (SpecDual v3) \\
+\texttt{qsar\_biodeg} & 1,055 & 41 & 2 & OpenML 1494 (SpecDual v3) \\
+\texttt{mol\_promoters} & 106 & 228 & 2 & OpenML 164 (SpecDual v3) \\
+\texttt{har} & 10,299 & 561 & 6 & UCI \#240 (PARES-CLUST) \\
+\texttt{covertype} & 581,012 & 54 & 7 & UCI \#31 / sklearn (PARES-CLUST) \\
+\texttt{dry\_bean} & 13,611 & 16 & 7 & UCI \#602 (PARES-CLUST) \\
+\texttt{cifar10} & 60,000 & 384 & 10 & CIFAR-10 + DINOv2 ViT-S/14 (PARES-CLUST) \\
+\texttt{unsw\_nb15} & 2,280,090 & 43 & 2 & HuggingFace \texttt{Mouwiya/UNSW-NB15} (PARES-CLUST) \\
+\bottomrule
+\caption{All 47 real cohorts standardized in \texttt{data/cohorts/} (plus 13 synthetic generators in \texttt{data/synthetic/}).}
+\end{longtable}
+
+\section{Verified Rankings \& Experimental Results}
+
+\subsection{4-Method Suite Ranking (\texttt{updated\_ranking\_47cohorts.csv}, \texttt{fixed\_k}, seed=42)}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Suite} & \textbf{Method} & \textbf{Mean Rank} & \textbf{Mean ARI} & \textbf{Mean NMI} & \textbf{Mean Time (s)} \\
+\midrule
+Small / High-D ($6$ cohorts) & \textbf{AdaptiveSpec} & \textbf{2.25} & 0.5847 & 0.5962 & 0.65 \\
+ & \texttt{ConforGLS} & 2.42 & 0.5630 & 0.5801 & 1.08 \\
+ & \texttt{SpecDual} & 2.50 & \textbf{0.5942} & \textbf{0.6134} & 0.43 \\
+ & \texttt{ParesClust} & 2.83 & 0.4051 & 0.4278 & \textbf{0.26} \\
+\midrule
+Large-$N$ ($5$ cohorts, up to $2.28\text{M}$) & \textbf{ParesClust} & \textbf{1.40} & \textbf{0.4572} & \textbf{0.4791} & \textbf{1.72} \\
+ & \texttt{AdaptiveSpec} & 1.60 & 0.3977 & 0.4630 & 2.72 \\
+\midrule
+Overall ($11$ cohorts combined) & \textbf{AdaptiveSpec} & \textbf{1.45} & \textbf{0.4997} & \textbf{0.5356} & 1.59 \\
+ & \texttt{ParesClust} & 1.55 & 0.4288 & 0.4511 & \textbf{0.92} \\
+\bottomrule
+\end{tabular}
+\caption{Summary rankings across small/high-D and large-$N$ suites.}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{$n$} & \texttt{SpecDual} & \texttt{ConforGLS} & \texttt{ParesClust} & \texttt{AdaptiveSpec} \\
+\midrule
+\texttt{leukemia\_golub} & 72 & 0.2379 & 0.1398 & \textbf{0.2646} & 0.1398 \\
+\texttt{srbct\_khan} & 83 & \textbf{0.2392} & 0.0322 & 0.0341 & 0.0322 \\
+\texttt{wine} & 178 & 0.8538 & \textbf{0.9011} & 0.8636 & 0.8858 \\
+\texttt{breast\_cancer\_wdbc} & 569 & 0.4708 & 0.7989 & 0.6710 & \textbf{0.8116} \\
+\texttt{mice\_protein} & 1,080 & \textbf{0.7778} & 0.5059 & 0.1900 & 0.6390 \\
+\texttt{synth\_v3\_heavytail} & 210 & 0.9857 & \textbf{1.0000} & 0.4073 & \textbf{1.0000} \\
+\texttt{dry\_bean} & 13,611 & --- & --- & 0.6579 & \textbf{0.6846} \\
+\texttt{har} & 10,299 & --- & --- & 0.3250 & \textbf{0.3668} \\
+\texttt{cifar10} (DINOv2) & 60,000 & --- & --- & \textbf{0.8526} & 0.8002 \\
+\texttt{covertype} & 581,012 & --- & --- & \textbf{0.0651} & 0.0454 \\
+\texttt{unsw\_nb15} & 2,280,090 & --- & --- & \textbf{0.3852} & 0.0916 \\
+\bottomrule
+\end{tabular}
+\caption{Per-dataset ARI breakdown across all 11 benchmarked cohorts.}
+\end{table}
+
+\subsection{12-Method Reference Comparison Across 55 Datasets (\texttt{method\_ranking\_summary.csv})}
+\begin{table}[h!]
+\centering
+\small
+\begin{tabular}{@{}rlrrrrrr@{}}
+\toprule
+\textbf{Rank} & \textbf{Method} & \textbf{Mean Rank} & \textbf{1st Wins} & \textbf{Top-3} & \textbf{All-55 Med ARI} & \textbf{Cohort-42 Med ARI} & \textbf{Batch-4 Med ARI} \\
+\midrule
+1 & \textbf{DMSC\_GLS (\texttt{AdaptiveSpec} core)} & \textbf{3.35} & \textbf{13} & \textbf{37} & \textbf{0.5167} & \textbf{0.2891} & \textbf{1.0000} \\
+2 & \texttt{RC\_GLS} (\texttt{ConforGLS}) & 4.97 & 7 & 23 & 0.3505 & 0.2026 & 0.1099 \\
+3 & \texttt{DMS\_EC} (\texttt{SpecDual}) & 5.15 & 9 & 23 & 0.2933 & 0.2662 & 0.1080 \\
+4 & \texttt{safe\_hc} & 6.03 & 3 & 7 & 0.2016 & 0.2432 & 0.1099 \\
+5 & \texttt{monti\_cc} & 6.05 & 3 & 8 & 0.2144 & 0.2151 & 0.1099 \\
+6 & \texttt{sc3\_bulk} & 6.58 & 3 & 12 & 0.1556 & 0.0881 & 0.2696 \\
+7 & \texttt{kmeans} & 6.61 & 2 & 9 & 0.1665 & 0.1690 & 0.1099 \\
+8 & \texttt{spectral} & 6.63 & 6 & 11 & 0.2297 & 0.2307 & 0.0751 \\
+9 & \texttt{agglomerative} & 6.69 & 3 & 9 & 0.1804 & 0.1983 & 0.1099 \\
+10 & \texttt{gmm} & 6.92 & 3 & 9 & 0.1633 & 0.1336 & 0.1107 \\
+11 & \texttt{cohirf\_ref} & 8.27 & 2 & 4 & 0.0669 & 0.0890 & 0.0813 \\
+12 & \texttt{hdbscan} & 10.48 & 0 & 1 & 0.0000 & 0.0000 & 0.0073 \\
+\bottomrule
+\end{tabular}
+\caption{12-method cross-dataset ranking across 42 real cohorts + 13 synthetic datasets.}
+\end{table}
+
+\subsection{Scaling, Batch-Stress \& Outlier Verification (\texttt{ablation\_report.md})}
+\begin{itemize}
+    \item \textbf{Large-$n$ Scaling:} \texttt{thyroid\_ann} ($n=3{,}772$) drops from $45.98\text{s}$--$52.66\text{s}$ (dense) to $0.27\text{s}$--$2.30\text{s}$; \texttt{synth\_20k} ($n=20{,}000$) completes in $9.45\text{s}$ ($1500.9\text{ MB}$ peak RSS, $1.0000$ ARI); \texttt{unsw\_nb15} ($2.28\text{M}$ rows) completes in $5.00\text{s}$.
+    \item \textbf{Batch-Stress Resilience:} \texttt{DMSC\_GLS} (\texttt{AdaptiveSpec} core) achieves $0.5978$ mean ARI ($0.7568$ median) across $12$ batch-shifted cohorts vs.\ $0.1233$ (\texttt{SpecDual}) and $0.1297$ (\texttt{ConforGLS}), with $0.0000$ clean median ARI degradation.
+    \item \textbf{Outlier Detection (\texttt{EXP-02b}):} $1.0000$ minimum AUROC across all tested outlier suites.
+\end{itemize}
+
+\section{Trade-Offs \& Practical Guidance}
+\begin{itemize}
+    \item \textbf{\texttt{AdaptiveSpec}:} Best general-purpose default across unknown regimes (\#1 across $55$ dense/synthetic datasets and \#1 overall across the $11$-cohort small+large suite).
+    \item \textbf{\texttt{SpecDual}:} Fastest lightweight choice for small $p \gg n$ expression arrays when sample-level outlier tiers are not required.
+    \item \textbf{\texttt{ParesClust}:} Preferred on severely imbalanced large-$N$ intrusion/anomaly clustering (\texttt{unsw\_nb15}, $0.3852$ vs.\ $0.0916$) where rare minority classes should not be downweighted by conformal outlier trimming.
+\end{itemize}
+
+\section{Reproducibility}
+\begin{verbatim}
+cd D:\DMSC_GLS
+python data/download_cohorts.py
+python -m pytest tests/test_suite.py -v
+python scripts/benchmark_suite.py --regime fixed_k
+\end{verbatim}
+
+\end{document}
