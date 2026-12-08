@@ -254,10 +254,12 @@ def run_dmsc_gls(
         t_buf = np.empty((n, n), dtype=np.float32)
         p_buf = np.empty((n, n), dtype=np.float32)
         k_buf = np.empty((n, n), dtype=np.float32)
+        high_pn_boost = 2.5 if (use_dms_views and n <= 500 and (p / max(1, n)) >= 20.0) else 1.0
         for m_idx, p_item in enumerate(pool.partitions):
             A_m = p_item.A_sub.astype(np.float32, copy=False)
             M_m = p_item.M_sub.astype(np.float32, copy=False)
             rho_v = rho_mat[m_idx].astype(np.float32)
+            view_boost = high_pn_boost if str(p_item.view_family).startswith("specdual_") else 1.0
             np.outer(rho_v, rho_v, out=k_buf)
             bm32 = np.float32(b_m[m_idx])
             np.subtract(1.0, k_buf, out=t_buf)
@@ -280,7 +282,7 @@ def run_dmsc_gls(
             np.outer(E_v, E_v, out=p_buf)
             p_buf *= k_buf
             p_buf *= M_m
-            p_buf *= np.float32(max(w_gls[m_idx], 1e-4))
+            p_buf *= np.float32(max(w_gls[m_idx], 1e-4) * view_boost)
             den += p_buf
             p_buf *= t_buf
             num += p_buf

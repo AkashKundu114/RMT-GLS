@@ -114,9 +114,11 @@ def _run_large_n_bipartite_path(
         k_use = k_res.best_k
 
     # Diverse base views in Euclidean & Cosine-normalized RMT subspace
+    # Only filter extreme gross tails (> 98.5th pct & anom > 4.5) so genuine imbalanced minority classes stay in-pool
     partitions: list[np.ndarray] = []
     Z_cos = normalize(Z_fit, norm="l2")
-    inlier_pool = np.where(s_struct_fit >= float(np.percentile(s_struct_fit, 20)))[0]
+    anom_cut = max(4.5, float(np.percentile(anom_fit, 98.5)))
+    inlier_pool = np.where(anom_fit <= anom_cut)[0]
     if len(inlier_pool) < max(k_use * 3, 50):
         inlier_pool = np.arange(n_fit)
 
@@ -148,8 +150,8 @@ def _run_large_n_bipartite_path(
     for vi, p_al in enumerate(aligned):
         agree += w_v[vi] * (p_al == ref).astype(np.float64)
 
-    # Combine conformal structural inlier score + ensemble agreement for Core-anchor selection
-    r_combined = np.clip(0.60 * s_struct_fit + 0.40 * agree, 0.05, 1.0)
+    # Combine conformal structural inlier score + ensemble agreement with 0.30 floor so rare classes keep Core anchors
+    r_combined = np.clip(0.50 * s_struct_fit + 0.50 * agree, 0.30, 1.0)
     model = run_sr_abgc(
         X_fit,
         partitions=partitions,
