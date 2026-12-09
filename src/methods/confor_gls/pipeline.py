@@ -23,7 +23,7 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 
 @dataclass
-class RCGLSResult:
+class ConforGLSResult:
     labels: np.ndarray
     k_estimated: int
     anom_score: np.ndarray
@@ -38,14 +38,14 @@ class RCGLSResult:
     runtime_sec: float = 0.0
 
 
-def run_rc_gls(
+def run_confor_gls(
     X_proc: np.ndarray,
     *,
     k_regime: KRegime = "fixed_k",
     k_target: int | None = None,
     seed: int = 42,
-) -> RCGLSResult:
-    """Execute frozen zero-leakage CERTIS-Q clustering and conformal anomaly calibration."""
+) -> ConforGLSResult:
+    """Execute zero-leakage ConforGLS clustering and conformal anomaly calibration."""
     t0 = time.perf_counter()
     spec = compute_spectral_and_divi_summary(X_proc)
     out = compute_dual_space_outlier_scores(spec, seed=seed)
@@ -141,7 +141,7 @@ def run_rc_gls(
 
     s_stab_comp = np.clip(0.55 * out.s_struct + 0.25 * (1.0 - p_switch) + 0.20 * margin_oob, 0.0, 1.0)
     s_scores = np.clip(0.88 * out.s_struct + 0.12 * (1.0 - p_switch), 0.0, 0.999)
-    return RCGLSResult(
+    return ConforGLSResult(
         labels=labels,
         k_estimated=k_hat,
         anom_score=out.anom_score,

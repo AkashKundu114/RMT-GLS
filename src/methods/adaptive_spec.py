@@ -1,6 +1,6 @@
 """AdaptiveSpec: Dual-Scale Multi-Metric Spectral, Conformal GLS & Anchor-Bipartite Graph Consensus.
 
-Unifies DMS_EC, RC_GLS, and PARES_ABGC into a single regime-adaptive algorithm:
+Unifies SpecDual, ConforGLS, and ParesClust into a single regime-adaptive algorithm:
   - N <= 1,500 (High-D omics & dense regime):
       Runs full dual-space conformal outlier trimming, winsorized MAD + mixed binary
       dispersion gates, Cosine/Spearman RBF + mutual-kNN Laplacians, RMT-whitened OOB

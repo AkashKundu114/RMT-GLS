@@ -1,5 +1,5 @@
-"""RC_GLS: RMT-Shrunk Conformal Generalized Least-Squares Consensus."""
+"""ConforGLS: RMT-Shrunk Conformal Generalized Least-Squares Consensus."""
 
-from .pipeline import RCGLSResult, run_rc_gls
+from .pipeline import ConforGLSResult, run_confor_gls
 
-__all__ = ["RCGLSResult", "run_rc_gls"]
+__all__ = ["ConforGLSResult", "run_confor_gls"]

@@ -1,4 +1,4 @@
-"""PARES_ABGC: Scalable Mixed-Gate + SR-K + Core-Anchor Bipartite Diffusion Consensus."""
+"""ParesClust: Scalable Mixed-Gate + SR-K + Core-Anchor Bipartite Diffusion Consensus."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 
 @dataclass
-class PARESABGCResult:
+class ParesClustResult:
     labels: np.ndarray
     k_estimated: int
     sample_reliabilities: np.ndarray
@@ -30,15 +30,15 @@ class PARESABGCResult:
     runtime_sec: float = 0.0
 
 
-def run_pares_abgc(
+def run_pares_clust(
     X_proc: np.ndarray,
     *,
     k_regime: KRegime = "fixed_k",
     k_target: int | None = None,
     seed: int = 42,
     n_landmarks: int = 25000,
-) -> PARESABGCResult:
-    """Execute scalable PARES_ABGC (Mixed Gates + SR-K + PF-Views + SR-ABGC)."""
+) -> ParesClustResult:
+    """Execute scalable ParesClust (Mixed Gates + SR-K + PF-Views + SR-ABGC)."""
     t0 = time.perf_counter()
     rng = np.random.default_rng(seed)
     X_arr = np.asarray(X_proc, dtype=np.float64)
@@ -114,7 +114,7 @@ def run_pares_abgc(
     else:
         labels = model.labels
 
-    return PARESABGCResult(
+    return ParesClustResult(
         labels=labels,
         k_estimated=int(len(np.unique(labels))),
         sample_reliabilities=r_samp,

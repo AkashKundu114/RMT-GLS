@@ -1,6 +1,6 @@
 """DMSC_GLS: Unified Dual-Scale Multi-Metric Spectral & Conformal GLS Consensus Clustering.
 
-Combines the complementary strengths of DMS_EC (SpecDual-EC) and RC_GLS (CERTIS-Q) with:
+Combines the complementary strengths of SpecDual and ConforGLS with:
   0. Stage 0 (Zero-Leakage Batch Detection & Harmonization): Conservative, label-free
      batch-axis detection (PC silhouette, broad feature participation, orthogonal-subspace
      MNN/covariance alignment, and anti-collapse verification) that activates only on
