@@ -24,13 +24,14 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import adjusted_rand_score
 from sklearn.mixture import GaussianMixture
-from sklearn.preprocessing import normalize
+from sklearn.preprocessing import QuantileTransformer, normalize
 
 from ..common.matrix_utils import align_labels
 from .dmsc_gls import run_dmsc_gls
 from .pares_clust.bipartite_consensus import run_sr_abgc
 from .pares_clust.k_estimator import estimate_stable_k
 from .pares_clust.mixed_screening import compute_mixed_feature_gates
+from .prism_nacc import _bipartite_svd_embedding
 from .confor_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
 
 KRegime = Literal["fixed_k", "unknown_k"]
@@ -136,6 +137,23 @@ def _run_large_n_bipartite_path(
         gmm = GaussianMixture(n_components=k_use, covariance_type="diag", reg_covar=1e-4, n_init=2, random_state=seed)
         gmm.fit(Z_fit[inlier_pool])
         partitions.append(gmm.predict(Z_fit).astype(np.int64))
+
+    # Add PRISM-NACC IRLS multi-view bipartite anchor SVD view (Quantile-Normal + RMT + Cosine)
+    q_cols = np.arange(min(p, 64))
+    V3_q = QuantileTransformer(
+        n_quantiles=min(n_fit, 150), output_distribution="normal", random_state=seed
+    ).fit_transform(X_fit[:, q_cols]).astype(np.float32)
+    U_spec, _, _ = _bipartite_svd_embedding(
+        [Z_fit.astype(np.float32), Z_cos.astype(np.float32), V3_q],
+        max_sv=k_use + 2,
+        n_anchors=min(180, max(24, n_fit // 4)),
+        seed=seed,
+    )
+    U_norm = normalize(U_spec[:, : min(k_use, U_spec.shape[1])], norm="l2")
+    lbl_bip = MiniBatchKMeans(
+        n_clusters=k_use, n_init=3, max_iter=80, batch_size=min(2048, n_fit), random_state=seed + 79
+    ).fit_predict(U_norm)
+    partitions.append(lbl_bip.astype(np.int64))
 
     m_v = len(partitions)
     w_v = np.zeros(m_v, dtype=np.float64)

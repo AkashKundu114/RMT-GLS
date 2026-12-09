@@ -43,7 +43,7 @@ def main() -> None:
     for ds in ds_list:
         X, y_true, meta = load_dataset(ds)
         k_arg = meta["k_true"] if args.regime == "fixed_k" else None
-        for method in ("SpecDual", "ConforGLS", "ParesClust", "AdaptiveSpec"):
+        for method in ("SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "AdaptiveSpec"):
             res = run_method(method, X, n_clusters=k_arg, seed=args.seed)
             ari_val = float(adjusted_rand_score(y_true, res.labels))
             nmi_val = float(normalized_mutual_info_score(y_true, res.labels))

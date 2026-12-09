@@ -1,16 +1,17 @@
-"""Unified runner API for SpecDual, ConforGLS, ParesClust, and AdaptiveSpec."""
+"""Unified runner API for SpecDual, ConforGLS, ParesClust, PrismNACC, and AdaptiveSpec."""
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import SpecDual, run_confor_gls, run_adaptive_spec, run_pares_clust
+from .methods import SpecDual, fit_prism_nacc, run_adaptive_spec, run_confor_gls, run_pares_clust
 
-MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "AdaptiveSpec"]
+MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "AdaptiveSpec"]
 
 
 @dataclass
@@ -36,7 +37,7 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, or ``AdaptiveSpec``."""
+    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, ``PrismNACC``, or ``AdaptiveSpec``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
 
     if method == "SpecDual":
@@ -86,6 +87,24 @@ def run_method(
             extra={**res.diagnostics, "feature_gates": res.feature_gates},
         )
 
+    if method == "PrismNACC":
+        t0 = time.perf_counter()
+        fitted = fit_prism_nacc(
+            dataset_id="run",
+            X_dev=X_proc,
+            fixed_k=n_clusters,
+            k_range=(2, min(15, max(2, X_proc.shape[0] // 10))),
+            seed=seed,
+        )
+        labels = fitted.train_labels
+        return MethodResult(
+            method=method,
+            labels=labels,
+            k_estimated=int(fitted.chosen_k),
+            runtime_sec=float(time.perf_counter() - t0),
+            extra={"view_weights": fitted.view_weights, "feature_scores": fitted.feature_scores},
+        )
+
     if method == "AdaptiveSpec":
         k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
         res = run_adaptive_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
@@ -104,5 +123,5 @@ def run_method(
         )
 
     raise ValueError(
-        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', or 'AdaptiveSpec'."
+        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', 'PrismNACC', or 'AdaptiveSpec'."
     )

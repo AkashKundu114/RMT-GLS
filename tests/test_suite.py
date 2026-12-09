@@ -35,7 +35,7 @@ def test_dataset_inventory() -> None:
 
 def test_spectral_methods_on_heavytail() -> None:
     X, y, meta = load_dataset("synth_v3_heavytail")
-    for method in ("SpecDual", "ConforGLS", "AdaptiveSpec"):
+    for method in ("SpecDual", "ConforGLS", "PrismNACC", "AdaptiveSpec"):
         res_fixed = run_method(method, X, n_clusters=meta["k_true"], seed=42)
         assert len(res_fixed.labels) == X.shape[0]
         assert res_fixed.k_estimated == meta["k_true"]
