@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any
 import numpy as np
 
 
@@ -14,12 +14,18 @@ class ClusteringMethod(ABC):
 
     def __init__(self, **kwargs: Any) -> None:
         self.params = dict(kwargs)
-        self.labels_: Optional[np.ndarray] = None
-        self.reliability_: Dict[str, Any] = {}
+        self.labels_: np.ndarray | None = None
+        self.reliability_: dict[str, Any] = {}
         self.runtime_sec_: float = 0.0
 
     @abstractmethod
-    def fit(self, X: np.ndarray, n_clusters: int, seed: int = 42, **kwargs: Any) -> "ClusteringMethod":
+    def fit(
+        self,
+        X: np.ndarray,
+        n_clusters: int | None = None,
+        seed: int = 42,
+        **kwargs: Any,
+    ) -> ClusteringMethod:
         """Fit clustering model on matrix ``X`` with target ``n_clusters`` and ``seed``."""
 
     def predict_labels(self) -> np.ndarray:
@@ -28,6 +34,6 @@ class ClusteringMethod(ABC):
             raise RuntimeError(f"{self.name}: must call fit() before predict_labels().")
         return self.labels_.copy()
 
-    def get_reliability(self) -> Dict[str, Any]:
+    def get_reliability(self) -> dict[str, Any]:
         """Return reliability metadata (consensus matrix, sample scores, feature weights, etc.)."""
         return dict(self.reliability_)

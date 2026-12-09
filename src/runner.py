@@ -16,6 +16,8 @@ MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "Adapti
 
 @dataclass
 class MethodResult:
+    """Standardized output container returned by :func:`run_method`."""
+
     method: str
     labels: np.ndarray
     k_estimated: int
@@ -29,6 +31,27 @@ class MethodResult:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+def _build_conformal_result(
+    method: MethodName,
+    res: Any,
+    extra: dict[str, Any] | None = None,
+) -> MethodResult:
+    """Construct a ``MethodResult`` from a conformal/regime-aware method output."""
+    return MethodResult(
+        method=method,
+        labels=res.labels,
+        k_estimated=int(res.k_estimated),
+        runtime_sec=float(res.runtime_sec),
+        consensus_matrix=res.consensus_matrix,
+        anom_score=res.anom_score,
+        p_conf_inlier=res.p_conf_inlier,
+        tiers=res.tiers,
+        r_null=float(res.r_null),
+        is_null_like=bool(res.is_null_like),
+        extra=res.diagnostics if extra is None else {**res.diagnostics, **extra},
+    )
+
+
 def run_method(
     method: MethodName,
     X_raw: np.ndarray,
@@ -39,6 +62,7 @@ def run_method(
 ) -> MethodResult:
     """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, ``PrismNACC``, or ``AdaptiveSpec``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
+    k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
 
     if method == "SpecDual":
         model = SpecDual(variant="full")
@@ -60,24 +84,10 @@ def run_method(
         )
 
     if method == "ConforGLS":
-        k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
         res = run_confor_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
-        return MethodResult(
-            method=method,
-            labels=res.labels,
-            k_estimated=int(res.k_estimated),
-            runtime_sec=float(res.runtime_sec),
-            consensus_matrix=res.consensus_matrix,
-            anom_score=res.anom_score,
-            p_conf_inlier=res.p_conf_inlier,
-            tiers=res.tiers,
-            r_null=float(res.r_null),
-            is_null_like=bool(res.is_null_like),
-            extra=res.diagnostics,
-        )
+        return _build_conformal_result(method, res)
 
     if method == "ParesClust":
-        k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
         res = run_pares_clust(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
@@ -106,20 +116,11 @@ def run_method(
         )
 
     if method == "AdaptiveSpec":
-        k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
         res = run_adaptive_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
-        return MethodResult(
-            method=method,
-            labels=res.labels,
-            k_estimated=int(res.k_estimated),
-            runtime_sec=float(res.runtime_sec),
-            consensus_matrix=res.consensus_matrix,
-            anom_score=res.anom_score,
-            p_conf_inlier=res.p_conf_inlier,
-            tiers=res.tiers,
-            r_null=float(res.r_null),
-            is_null_like=bool(res.is_null_like),
-            extra={**res.diagnostics, "regime_path": res.regime_path, "feature_weights": res.feature_weights},
+        return _build_conformal_result(
+            method,
+            res,
+            extra={"regime_path": res.regime_path, "feature_weights": res.feature_weights},
         )
 
     raise ValueError(

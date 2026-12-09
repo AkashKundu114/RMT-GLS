@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial.distance import cdist, pdist, squareform
@@ -21,7 +20,7 @@ def sanitize_input(X: np.ndarray) -> np.ndarray:
     """Replace NaN/Inf safely and ensure float64 2D array."""
     X = np.asarray(X, dtype=np.float64)
     if X.ndim != 2:
-        raise ValueError(f"Expected 2D array, got shape {X.shape}")
+        raise ValueError(f"Expected 2D array, got shape {X.shape}.")
     if not np.isfinite(X).all():
         col_med = np.nanmedian(np.where(np.isfinite(X), X, np.nan), axis=0)
         col_med = np.where(np.isfinite(col_med), col_med, 0.0)
@@ -34,8 +33,8 @@ def sanitize_input(X: np.ndarray) -> np.ndarray:
 
 def coassociation_matrix(
     labels: np.ndarray,
-    present_mask: Optional[np.ndarray] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+    present_mask: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """Compute n x n co-association matrix A and pairwise observation mask M.
 
     Parameters
@@ -46,7 +45,6 @@ def coassociation_matrix(
     present_mask:
         Optional boolean array of shape (n,).
     """
-    n = len(labels)
     if present_mask is None:
         present = labels >= 0
     else:
@@ -178,7 +176,7 @@ def dunn_index(X: np.ndarray, labels: np.ndarray) -> float:
     return float(min_inter / max_diam)
 
 
-def compute_internal_metrics(X: np.ndarray, labels: np.ndarray) -> Dict[str, float]:
+def compute_internal_metrics(X: np.ndarray, labels: np.ndarray) -> dict[str, float]:
     """Compute Silhouette, Davies-Bouldin, Calinski-Harabasz, and Dunn safely."""
     unique_c = np.unique(labels)
     if len(unique_c) < 2 or len(unique_c) >= len(labels):
@@ -202,7 +200,7 @@ def compute_internal_metrics(X: np.ndarray, labels: np.ndarray) -> Dict[str, flo
     return {"silhouette": sil, "davies_bouldin": db, "calinski_harabasz": ch, "dunn": dunn}
 
 
-def compute_external_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> Dict[str, float]:
+def compute_external_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
     """Compute ARI, NMI, AMI, and Purity."""
     return {
         "ari": float(adjusted_rand_score(y_true, y_pred)),
