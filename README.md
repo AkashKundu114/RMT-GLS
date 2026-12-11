@@ -10,11 +10,11 @@ A unified, zero-label-leakage consensus clustering benchmark suite covering **60
 
 | Method | Contributor | Core Contribution | Scaling | Module |
 | --- | --- | --- | --- | --- |
-| **`DualLap-EC`** | **Trinankur** | Winsorized MAD + dispersion feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-$k$NN Laplacians, error-weighted consensus | $O(N^2)$ | [`src/methods/dual_lap_ec.py`](src/methods/dual_lap_ec.py) |
-| **`ConforGLS`** | **Akash** | Marchenko–Pastur RMT shrinkage, dual-space conformal outlier/inlier calibration ($s_{\text{struct}}, p_{\text{conf}}$), OOB switching instability, $K_m$-ary debiased GLS consensus, and $pc$-normal null gating | $O(N^2)$ | [`src/methods/confor_gls/`](src/methods/confor_gls/__init__.py) |
-| **`SR-ABGC`** | **Anubhab** | Mixed continuous/binary dispersion feature gates, SR-$K$ stability-calibrated $K$ selection, and core-anchor bipartite diffusion with 25,000-landmark streaming | $O(N)$ | [`src/methods/sr_abgc/`](src/methods/sr_abgc/__init__.py) |
-| **`MultiView-SVD`** | **Rupankar** | Multi-scale geometry views (quantile, Laplacian, PCA), IRLS view-weighted bipartite SVD, and inductive out-of-sample assignment | $O(N)$ | [`src/methods/multiview_svd.py`](src/methods/multiview_svd.py) |
-| **`RMT-GLS`** | **Akash** *(Unified)* | **Regime-adaptive synthesis of all 4 methods:**<br>• $N \le 1{,}500$: RMT-whitened OOB views, dual-metric RBF/mutual-$k$NN Laplacians, conformal trimming, batch MNN deconfounding, and debiased GLS consensus<br>• $N > 1{,}500$: $O(N)$ RMT SVD + IRLS multi-view fusion + conformal core-anchor bipartite diffusion | $O(N)$ / $O(N^2)$ | [`src/methods/rmt_gls.py`](src/methods/rmt_gls.py) |
+| **`DualLap-EC`** | **Trinankur Guha** | Winsorized MAD + dispersion feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-$k$NN Laplacians, error-weighted consensus | $O(N^2)$ | [`src/methods/dual_lap_ec.py`](src/methods/dual_lap_ec.py) |
+| **`ConforGLS`** | **Akash Kundu** | Marchenko–Pastur RMT shrinkage, dual-space conformal outlier/inlier calibration ($s_{\text{struct}}, p_{\text{conf}}$), OOB switching instability, $K_m$-ary debiased GLS consensus, and $pc$-normal null gating | $O(N^2)$ | [`src/methods/confor_gls/`](src/methods/confor_gls/__init__.py) |
+| **`SR-ABGC`** | **Anubhab Naskar** | Mixed continuous/binary dispersion feature gates, SR-$K$ stability-calibrated $K$ selection, and core-anchor bipartite diffusion with 25,000-landmark streaming | $O(N)$ | [`src/methods/sr_abgc/`](src/methods/sr_abgc/__init__.py) |
+| **`MultiView-SVD`** | **Rupankar Ghatak** | Multi-scale geometry views (quantile, Laplacian, PCA), IRLS view-weighted bipartite SVD, and inductive out-of-sample assignment | $O(N)$ | [`src/methods/multiview_svd.py`](src/methods/multiview_svd.py) |
+| **`RMT-GLS`** | **Akash Kundu** *(Unified)* | **Regime-adaptive synthesis of all 4 methods:**<br>• $N \le 1{,}500$: RMT-whitened OOB views, dual-metric RBF/mutual-$k$NN Laplacians, conformal trimming, batch MNN deconfounding, and debiased GLS consensus<br>• $N > 1{,}500$: $O(N)$ RMT SVD + IRLS multi-view fusion + conformal core-anchor bipartite diffusion | $O(N)$ / $O(N^2)$ | [`src/methods/rmt_gls.py`](src/methods/rmt_gls.py) |
 
 ---
 
