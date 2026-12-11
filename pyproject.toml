@@ -1,5 +1,5 @@
 [project]
-name = "dmsc-gls-suite"
+name = "rmt-gls-suite"
 version = "1.0.0"
 description = "Unified Consensus Clustering Suite: SpecDual_Spectral, CERTIS_Conformal, and DualSpec_Aegis"
 requires-python = ">=3.11"
