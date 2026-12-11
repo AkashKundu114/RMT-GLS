@@ -1,19 +1,19 @@
-"""Clustering methods: SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."""
+"""Clustering methods: DualLap-EC, ConforGLS, SR-ABGC, MultiView-SVD, and RMT-GLS."""
 
 from .confor_gls import ConforGLSResult, run_confor_gls
-from .pares_clust import ParesClustResult, run_pares_clust
-from .prism_nacc import FittedPRISMNACCModel, fit_prism_nacc
+from .dual_lap_ec import DualLapEC
+from .multiview_svd import FittedMultiViewSVDModel, fit_multiview_svd
 from .rmt_gls import RMTGLSResult, run_rmt_gls
-from .spec_dual import SpecDualEC as SpecDual
+from .sr_abgc import SRABGCResult, run_sr_abgc_pipeline
 
 __all__ = [
-    "SpecDual",
+    "DualLapEC",
     "ConforGLSResult",
     "run_confor_gls",
-    "ParesClustResult",
-    "run_pares_clust",
-    "FittedPRISMNACCModel",
-    "fit_prism_nacc",
+    "SRABGCResult",
+    "run_sr_abgc_pipeline",
+    "FittedMultiViewSVDModel",
+    "fit_multiview_svd",
     "RMTGLSResult",
     "run_rmt_gls",
 ]

@@ -1,4 +1,4 @@
-"""5-way benchmark comparing SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."""
+"""5-way benchmark comparing DualLap-EC, ConforGLS, SR-ABGC, MultiView-SVD, and RMT-GLS."""
 
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ from src.runner import MethodName, run_method
 Regime = Literal["fixed_k", "unknown_k"]
 
 METHODS: tuple[MethodName, ...] = (
-    "SpecDual",
+    "DualLap-EC",
     "ConforGLS",
-    "ParesClust",
-    "PrismNACC",
+    "SR-ABGC",
+    "MultiView-SVD",
     "RMT-GLS",
 )
-DENSE_O_N2_METHODS: tuple[MethodName, ...] = ("SpecDual", "ConforGLS")
+DENSE_O_N2_METHODS: tuple[MethodName, ...] = ("DualLap-EC", "ConforGLS")
 DEFAULT_DATASETS: list[str] = [
     "leukemia_golub",
     "wine",
@@ -39,7 +39,7 @@ DEFAULT_DATASETS: list[str] = [
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments for the benchmark suite."""
     parser = argparse.ArgumentParser(
-        description="Benchmark SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."
+        description="Benchmark DualLap-EC, ConforGLS, SR-ABGC, MultiView-SVD, and RMT-GLS."
     )
     parser.add_argument(
         "--datasets",
@@ -53,7 +53,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--max-n-dense",
         type=int,
         default=4000,
-        help="Skip O(N^2) dense methods (SpecDual, ConforGLS) when N exceeds this threshold.",
+        help="Skip O(N^2) dense methods (DualLap-EC, ConforGLS) when N exceeds this threshold.",
     )
     parser.add_argument(
         "--resume",

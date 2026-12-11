@@ -1,6 +1,6 @@
 """DMSC_GLS: Unified Dual-Scale Multi-Metric Spectral & Conformal GLS Consensus Clustering.
 
-Combines the complementary strengths of SpecDual and ConforGLS with:
+Combines the complementary strengths of DualLap-EC and ConforGLS with:
   0. Stage 0 (Zero-Leakage Batch Detection & Harmonization): Conservative, label-free
      batch-axis detection (PC silhouette, broad feature participation, orthogonal-subspace
      MNN/covariance alignment, and anti-collapse verification) that activates only on
@@ -98,7 +98,7 @@ def _screen_features(
 
 
 def _resolve_k_use(pool: Any, k_regime: KRegime, k_target: int | None, max_k: int) -> int:
-    """Resolve effective cluster count K for SpecDual views, bounded by max_k."""
+    """Resolve effective cluster count K for DualLap-EC views, bounded by max_k."""
     k_use = (
         int(k_target)
         if (k_regime == "fixed_k" and k_target is not None)

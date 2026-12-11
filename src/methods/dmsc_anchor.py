@@ -11,7 +11,7 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .spec_dual import compute_dual_feature_weights
+from .dual_lap_ec import compute_dual_feature_weights
 from .dmsc_fast import (
     _silhouette_01_fast,
     _wanmi_fast,

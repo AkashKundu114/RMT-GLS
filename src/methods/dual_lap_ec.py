@@ -1,4 +1,4 @@
-"""SpecDual-EC: Feature-Screened Multi-Metric Spectral & Error-Weighted Dissimilarity Consensus.
+"""DualLap-EC: Feature-Screened Multi-Metric Spectral & Error-Weighted Dissimilarity Consensus.
 
 Redesign (Phase 4 post-diagnosis revision, pre-Phase 5 freeze):
   1. Replaces wrapper GA/PSO F(W) optimization (which anti-correlated with true ARI
@@ -184,7 +184,7 @@ def _self_tuning_knn_laplacian(D_dist: np.ndarray, knn_k_frac: float = 0.06) -> 
     return vecs[:, order], vals[order]
 
 
-class SpecDualEC(ClusteringMethod):
+class DualLapEC(ClusteringMethod):
     """Feature-Screened Multi-Metric Spectral & Error-Weighted Dissimilarity Consensus.
 
     Supports ablation modes:
@@ -400,7 +400,7 @@ class SpecDualEC(ClusteringMethod):
         diag = {"weights": w, "pac": pac, "sil_cons": sil_cons, "sil_geom": sil_geom, "n_base_views": M, "H_net": H_net}
         return final_lbl, H_net, D_cons, float(q_score), diag
 
-    def fit(self, X: np.ndarray, n_clusters: Optional[int] = None, seed: int = 42, **kwargs: Any) -> "SpecDualEC":
+    def fit(self, X: np.ndarray, n_clusters: Optional[int] = None, seed: int = 42, **kwargs: Any) -> "DualLapEC":
         t0 = time.perf_counter()
         X_clean = sanitize_input(X)
         n, p = X_clean.shape
@@ -466,7 +466,7 @@ def build_v3_newalgo_suite(
     top_spear_cap: int = 1500,
     consensus_linkage: str = "average",
 ) -> Dict[str, ClusteringMethod]:
-    """Build primary SpecDual-EC and its three matched ablation variants."""
+    """Build primary DualLap-EC and its three matched ablation variants."""
     kw = dict(
         screen_gamma=screen_gamma,
         alpha_dissim=alpha_dissim,
@@ -476,8 +476,8 @@ def build_v3_newalgo_suite(
         consensus_linkage=consensus_linkage,
     )
     return {
-        "specdual_ec": SpecDualEC(variant="full", **kw),
-        "specdual_noscreen": SpecDualEC(variant="noscreen", **kw),
-        "specdual_uniform": SpecDualEC(variant="uniform", **kw),
-        "specdual_euconly": SpecDualEC(variant="euconly", **kw),
+        "specdual_ec": DualLapEC(variant="full", **kw),
+        "specdual_noscreen": DualLapEC(variant="noscreen", **kw),
+        "specdual_uniform": DualLapEC(variant="uniform", **kw),
+        "specdual_euconly": DualLapEC(variant="euconly", **kw),
     }

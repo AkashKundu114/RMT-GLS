@@ -17,7 +17,7 @@ from sklearn.ensemble import IsolationForest
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .spec_dual import (
+from .dual_lap_ec import (
     _pearson_cosine_distance,
     _winsorize_continuous,
     compute_dual_feature_weights,

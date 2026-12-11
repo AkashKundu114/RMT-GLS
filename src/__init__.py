@@ -2,25 +2,25 @@
 
 from .methods import (
     ConforGLSResult,
-    FittedPRISMNACCModel,
-    ParesClustResult,
+    DualLapEC,
+    FittedMultiViewSVDModel,
     RMTGLSResult,
-    SpecDual,
-    fit_prism_nacc,
+    SRABGCResult,
+    fit_multiview_svd,
     run_confor_gls,
-    run_pares_clust,
     run_rmt_gls,
+    run_sr_abgc_pipeline,
 )
 from .runner import MethodResult, run_method
 
 __all__ = [
-    "SpecDual",
+    "DualLapEC",
     "ConforGLSResult",
     "run_confor_gls",
-    "ParesClustResult",
-    "run_pares_clust",
-    "FittedPRISMNACCModel",
-    "fit_prism_nacc",
+    "SRABGCResult",
+    "run_sr_abgc_pipeline",
+    "FittedMultiViewSVDModel",
+    "fit_multiview_svd",
     "RMTGLSResult",
     "run_rmt_gls",
     "MethodResult",

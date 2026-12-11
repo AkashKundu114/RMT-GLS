@@ -1,4 +1,4 @@
-"""Unified runner API for SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."""
+"""Unified runner API for DualLap-EC, ConforGLS, SR-ABGC, MultiView-SVD, and RMT-GLS."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Any, Literal
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import SpecDual, fit_prism_nacc, run_confor_gls, run_pares_clust, run_rmt_gls
+from .methods import DualLapEC, fit_multiview_svd, run_confor_gls, run_rmt_gls, run_sr_abgc_pipeline
 
-MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "RMT-GLS"]
+MethodName = Literal["DualLap-EC", "ConforGLS", "SR-ABGC", "MultiView-SVD", "RMT-GLS"]
 
 
 @dataclass
@@ -60,12 +60,12 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, ``PrismNACC``, or ``RMT-GLS``."""
+    """Run ``DualLap-EC``, ``ConforGLS``, ``SR-ABGC``, ``MultiView-SVD``, or ``RMT-GLS``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
     k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
 
-    if method == "SpecDual":
-        model = SpecDual(variant="full")
+    if method == "DualLap-EC":
+        model = DualLapEC(variant="full")
         model.fit(X_proc, n_clusters=n_clusters, seed=seed)
         labels = model.predict_labels()
         rel = model.get_reliability()
@@ -87,8 +87,8 @@ def run_method(
         res = run_confor_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return _build_conformal_result(method, res)
 
-    if method == "ParesClust":
-        res = run_pares_clust(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+    if method == "SR-ABGC":
+        res = run_sr_abgc_pipeline(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return MethodResult(
             method=method,
             labels=res.labels,
@@ -97,9 +97,9 @@ def run_method(
             extra={**res.diagnostics, "feature_gates": res.feature_gates},
         )
 
-    if method == "PrismNACC":
+    if method == "MultiView-SVD":
         t0 = time.perf_counter()
-        fitted = fit_prism_nacc(
+        fitted = fit_multiview_svd(
             dataset_id="run",
             X_dev=X_proc,
             fixed_k=n_clusters,
@@ -124,5 +124,5 @@ def run_method(
         )
 
     raise ValueError(
-        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', 'PrismNACC', or 'RMT-GLS'."
+        f"Unknown method {method!r}. Expected 'DualLap-EC', 'ConforGLS', 'SR-ABGC', 'MultiView-SVD', or 'RMT-GLS'."
     )

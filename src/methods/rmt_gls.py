@@ -1,6 +1,6 @@
 """RMT-GLS: Random-Matrix-Whitened Dual-Scale Conformal GLS & Anchor-Bipartite Consensus.
 
-Unifies SpecDual, ConforGLS, and ParesClust into a single regime-adaptive algorithm:
+Unifies DualLap-EC, ConforGLS, and SR-ABGC into a single regime-adaptive algorithm:
   - N <= 1,500 (High-D omics & dense regime):
       Runs full dual-space conformal outlier trimming, winsorized MAD + mixed binary
       dispersion gates, Cosine/Spearman RBF + mutual-kNN Laplacians, RMT-whitened OOB
@@ -28,10 +28,10 @@ from sklearn.preprocessing import QuantileTransformer, normalize
 
 from ..common.matrix_utils import align_labels
 from .dmsc_gls import run_dmsc_gls
-from .pares_clust.bipartite_consensus import run_sr_abgc
-from .pares_clust.k_estimator import estimate_stable_k
-from .pares_clust.mixed_screening import compute_mixed_feature_gates
-from .prism_nacc import _bipartite_svd_embedding
+from .sr_abgc.bipartite_consensus import run_sr_abgc
+from .sr_abgc.k_estimator import estimate_stable_k
+from .sr_abgc.mixed_screening import compute_mixed_feature_gates
+from .multiview_svd import _bipartite_svd_embedding
 from .confor_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
 
 KRegime = Literal["fixed_k", "unknown_k"]

@@ -26,8 +26,8 @@ from sklearn.preprocessing import QuantileTransformer, StandardScaler, normalize
 
 
 @dataclass
-class FittedPRISMNACCModel:
-    """Fitted state for label-free PRISM-NACC prediction and inductive projection."""
+class FittedMultiViewSVDModel:
+    """Fitted state for label-free MultiView-SVD prediction and inductive projection."""
 
     dataset_id: str
     chosen_k: int
@@ -278,7 +278,7 @@ def _fuse_for_k(
     return lbl_cons.astype(np.int64), mean_agree, float(sil_c)
 
 
-def fit_prism_nacc(
+def fit_multiview_svd(
     dataset_id: str,
     X_dev: np.ndarray,
     X_val: np.ndarray | None = None,
@@ -288,8 +288,8 @@ def fit_prism_nacc(
     k_range: tuple[int, int] = (2, 15),
     fixed_k: int | None = None,
     seed: int = 42,
-) -> FittedPRISMNACCModel:
-    """Strictly unsupervised fit for PRISM-NACC across all feature scales and regimes."""
+) -> FittedMultiViewSVDModel:
+    """Strictly unsupervised fit for MultiView-SVD across all feature scales and regimes."""
     del X_val, continuous_indices, categorical_groups  # PRISM handles mixed scales natively without labels
     rng = np.random.default_rng(seed)
     n_dev = len(X_dev)
@@ -356,7 +356,7 @@ def fit_prism_nacc(
         Xd = normalize(X_dev, norm="l2").astype(np.float32) if use_cosine else X_dev.astype(np.float32, copy=False)
         train_labels = np.argmin(cdist(Xd, cents), axis=1).astype(np.int64)
 
-    return FittedPRISMNACCModel(
+    return FittedMultiViewSVDModel(
         dataset_id=dataset_id,
         chosen_k=int(chosen_k),
         use_cosine=bool(use_cosine),
