@@ -1,4 +1,4 @@
-"""Test suite for SpecDual, ConforGLS, ParesClust, PrismNACC, AdaptiveSpec, and dataset loader."""
+"""Test suite for SpecDual, ConforGLS, ParesClust, PrismNACC, RMT-GLS, and dataset loader."""
 
 from __future__ import annotations
 
@@ -22,13 +22,13 @@ ALL_METHODS: tuple[MethodName, ...] = (
     "ConforGLS",
     "ParesClust",
     "PrismNACC",
-    "AdaptiveSpec",
+    "RMT-GLS",
 )
 SPECTRAL_METHODS: frozenset[MethodName] = frozenset(
-    ("SpecDual", "ConforGLS", "PrismNACC", "AdaptiveSpec")
+    ("SpecDual", "ConforGLS", "PrismNACC", "RMT-GLS")
 )
 BLOB_ARI_METHODS: frozenset[MethodName] = frozenset(
-    ("ParesClust", "PrismNACC", "AdaptiveSpec")
+    ("ParesClust", "PrismNACC", "RMT-GLS")
 )
 
 
@@ -111,7 +111,7 @@ def test_all_methods_on_blobs(method: MethodName) -> None:
     _assert_valid_result(res_unk, X.shape[0], None)
 
 
-def test_pares_clust_and_adaptive_spec_large_n_scaling() -> None:
+def test_pares_clust_and_rmt_gls_large_n_scaling() -> None:
     """Verify large-N O(N) scaling, runtime < 15s, and ARI > 0.90 at n=20,000."""
     X, y = make_blobs(
         n_samples=20000,
@@ -120,12 +120,12 @@ def test_pares_clust_and_adaptive_spec_large_n_scaling() -> None:
         cluster_std=1.0,
         random_state=42,
     )
-    for method in ("ParesClust", "AdaptiveSpec"):
+    for method in ("ParesClust", "RMT-GLS"):
         res = run_method(method, X, n_clusters=4, seed=42)
         _assert_valid_result(res, X.shape[0], 4)
         assert res.runtime_sec < 15.0
         assert adjusted_rand_score(y, res.labels) > 0.90
-        if method == "AdaptiveSpec":
+        if method == "RMT-GLS":
             assert res.extra["regime_path"] == "bipartite_anchor_O(N)"
 
 

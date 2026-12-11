@@ -1,4 +1,4 @@
-"""5-way benchmark comparing SpecDual, ConforGLS, ParesClust, PrismNACC, and AdaptiveSpec."""
+"""5-way benchmark comparing SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ METHODS: tuple[MethodName, ...] = (
     "ConforGLS",
     "ParesClust",
     "PrismNACC",
-    "AdaptiveSpec",
+    "RMT-GLS",
 )
 DENSE_O_N2_METHODS: tuple[MethodName, ...] = ("SpecDual", "ConforGLS")
 DEFAULT_DATASETS: list[str] = [
@@ -39,7 +39,7 @@ DEFAULT_DATASETS: list[str] = [
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments for the benchmark suite."""
     parser = argparse.ArgumentParser(
-        description="Benchmark SpecDual, ConforGLS, ParesClust, PrismNACC, and AdaptiveSpec."
+        description="Benchmark SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."
     )
     parser.add_argument(
         "--datasets",

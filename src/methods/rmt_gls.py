@@ -1,4 +1,4 @@
-"""AdaptiveSpec: Dual-Scale Multi-Metric Spectral, Conformal GLS & Anchor-Bipartite Graph Consensus.
+"""RMT-GLS: Random-Matrix-Whitened Dual-Scale Conformal GLS & Anchor-Bipartite Consensus.
 
 Unifies SpecDual, ConforGLS, and ParesClust into a single regime-adaptive algorithm:
   - N <= 1,500 (High-D omics & dense regime):
@@ -38,8 +38,8 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 
 @dataclass
-class AdaptiveSpecResult:
-    """Output container for AdaptiveSpec clustering and conformal anomaly scoring."""
+class RMTGLSResult:
+    """Output container for RMT-GLS clustering and conformal anomaly scoring."""
 
     labels: np.ndarray
     k_estimated: int
@@ -188,7 +188,7 @@ def _run_large_n_bipartite_path(
     k_target: int | None,
     seed: int,
     n_landmarks: int = 25000,
-) -> AdaptiveSpecResult:
+) -> RMTGLSResult:
     """O(N) scalable path for N > 1,500 using RMT SVD, conformal outlier scoring, SR-K, and SR-ABGC."""
     t0 = time.perf_counter()
     rng = np.random.default_rng(seed)
@@ -243,7 +243,7 @@ def _run_large_n_bipartite_path(
 
     tiers = _compute_tiers(anom_out, p_conf_out, s_out)
 
-    return AdaptiveSpecResult(
+    return RMTGLSResult(
         labels=labels,
         k_estimated=int(len(np.unique(labels))),
         anom_score=anom_out,
@@ -260,15 +260,15 @@ def _run_large_n_bipartite_path(
     )
 
 
-def run_adaptive_spec(
+def run_rmt_gls(
     X_proc: np.ndarray,
     *,
     k_regime: KRegime = "fixed_k",
     k_target: int | None = None,
     seed: int = 42,
     large_n_threshold: int = 1500,
-) -> AdaptiveSpecResult:
-    """Execute unified AdaptiveSpec: dense spectral+GLS for N<=1500, O(N) SR-ABGC bipartite for N>1500."""
+) -> RMTGLSResult:
+    """Execute unified RMT-GLS: dense RMT-spectral+GLS for N<=1500, O(N) SR-ABGC bipartite for N>1500."""
     X_arr = np.asarray(X_proc, dtype=np.float64)
     n, _ = X_arr.shape
 
@@ -276,7 +276,7 @@ def run_adaptive_spec(
         return _run_large_n_bipartite_path(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
 
     res = run_dmsc_gls(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
-    return AdaptiveSpecResult(
+    return RMTGLSResult(
         labels=res.labels,
         k_estimated=res.k_estimated,
         anom_score=res.anom_score,

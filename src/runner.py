@@ -1,4 +1,4 @@
-"""Unified runner API for SpecDual, ConforGLS, ParesClust, PrismNACC, and AdaptiveSpec."""
+"""Unified runner API for SpecDual, ConforGLS, ParesClust, PrismNACC, and RMT-GLS."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Any, Literal
 import numpy as np
 
 from .common.preprocessing import standardize_stage_p2
-from .methods import SpecDual, fit_prism_nacc, run_adaptive_spec, run_confor_gls, run_pares_clust
+from .methods import SpecDual, fit_prism_nacc, run_confor_gls, run_pares_clust, run_rmt_gls
 
-MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "AdaptiveSpec"]
+MethodName = Literal["SpecDual", "ConforGLS", "ParesClust", "PrismNACC", "RMT-GLS"]
 
 
 @dataclass
@@ -60,7 +60,7 @@ def run_method(
     seed: int = 42,
     standardize: bool = True,
 ) -> MethodResult:
-    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, ``PrismNACC``, or ``AdaptiveSpec``."""
+    """Run ``SpecDual``, ``ConforGLS``, ``ParesClust``, ``PrismNACC``, or ``RMT-GLS``."""
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
     k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
 
@@ -115,8 +115,8 @@ def run_method(
             extra={"view_weights": fitted.view_weights, "feature_scores": fitted.feature_scores},
         )
 
-    if method == "AdaptiveSpec":
-        res = run_adaptive_spec(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
+    if method == "RMT-GLS":
+        res = run_rmt_gls(X_proc, k_regime=k_regime, k_target=n_clusters, seed=seed)
         return _build_conformal_result(
             method,
             res,
@@ -124,5 +124,5 @@ def run_method(
         )
 
     raise ValueError(
-        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', 'PrismNACC', or 'AdaptiveSpec'."
+        f"Unknown method {method!r}. Expected 'SpecDual', 'ConforGLS', 'ParesClust', 'PrismNACC', or 'RMT-GLS'."
     )
