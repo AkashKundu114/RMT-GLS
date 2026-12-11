@@ -4,6 +4,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage{hyperref}
 \usepackage{algorithm}
 \usepackage{algorithmic}
@@ -220,7 +221,28 @@ Dataset & $N$ & \texttt{RMT-GLS} & \texttt{SR-ABGC} & \texttt{MultiView-SVD} \\
 \end{tabular}
 \end{table}
 
-As shown in Table~\ref{tab:main_results}, \texttt{RMT-GLS} delivers a $+0.0925$ ARI gain over the strongest individual baseline on the paired Common-55 \texttt{fixed\_k} benchmark (0.5195 vs.\ 0.4270 for \texttt{ConforGLS}) while running $3.1\times$ faster (2.50\,s vs.\ 7.80\,s). This gain stems from orthogonal-subspace MNN batch deconfounding on batch-shifted cohorts (recovering $1.0000$ ARI on \texttt{synth\_multifactor\_batch}, \texttt{synth\_block\_batch}, and \texttt{synth\_nonlinear\_batch}) combined with minority-balanced GLS consensus. Under \texttt{unknown\_k}, \texttt{RMT-GLS} leads all 60-dataset scalable methods (0.4245 ARI, 1.70\,s) and trails only \texttt{DualLap-EC} on the 55-dataset subset (0.4268 vs.\ 0.4470) while running $3.05\times$ faster. On large-scale cohorts (Table~\ref{tab:large_n}), \texttt{RMT-GLS} achieves the highest ARI/NMI on \texttt{cifar10} (0.8628/0.8779) and \texttt{dry\_bean} (0.7259/0.7549).
+As shown in Table~\ref{tab:main_results} and Figs.~\ref{fig:c55}--\ref{fig:large_batch}, \texttt{RMT-GLS} delivers a $+0.0925$ ARI gain over the strongest individual baseline on the paired Common-55 \texttt{fixed\_k} benchmark (0.5195 vs.\ 0.4270 for \texttt{ConforGLS}) while running $3.1\times$ faster (2.50\,s vs.\ 7.80\,s). This gain stems from orthogonal-subspace MNN batch deconfounding on batch-shifted cohorts (recovering $1.0000$ ARI on \texttt{synth\_multifactor\_batch}, \texttt{synth\_block\_batch}, and \texttt{synth\_nonlinear\_batch}) combined with minority-balanced GLS consensus. Under \texttt{unknown\_k}, \texttt{RMT-GLS} leads all 60-dataset scalable methods (0.4245 ARI, 1.70\,s) and trails only \texttt{DualLap-EC} on the 55-dataset subset (0.4268 vs.\ 0.4470) while running $3.05\times$ faster. On large-scale cohorts (Table~\ref{tab:large_n}), \texttt{RMT-GLS} achieves the highest ARI/NMI on \texttt{cifar10} (0.8628/0.8779) and \texttt{dry\_bean} (0.7259/0.7549).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../paper_figures/fig1_common55_comparison.pdf}
+\caption{Paired Mean ARI and NMI across the Common 55-Dataset Subset ($N \le 4{,}000$) under \texttt{fixed\_k} and \texttt{unknown\_k} regimes.}
+\label{fig:c55}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../paper_figures/fig2_pareto_runtime_vs_ari.pdf}
+\caption{Pareto frontier of mean runtime per dataset (log scale) versus Mean ARI across all completed runs.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../paper_figures/fig3_large_scale_and_batch.pdf}
+\caption{(a) Large-scale $O(N)$ cohort ARI ($N > 4{,}000$); (b) Batch-shift stress suite ARI showing MNN orthogonal-subspace deconfounding.}
+\label{fig:large_batch}
+\end{figure}
 
 \section{Conclusion}
 \label{sec:conclusion}

@@ -1,0 +1,155 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Scaling Consensus Clustering to Million-Sample Streams via Random-Matrix-Whitened Bipartite Anchor Diffusion}
+\titlerunning{Scaling Consensus Clustering via RMT-GLS}
+
+\author{Akash Kundu\orcidID{0000-0000-0000-0000} \and
+Trinankur Guha \and
+Anubhab Naskar \and
+Rupankar Ghatak}
+\authorrunning{A. Kundu et al.}
+
+\institute{Department of Computer Science and Engineering, India\\
+\email{akash.kundu@example.edu}}
+
+\maketitle
+
+\begin{abstract}
+Modern big data clustering workloads span from high-dimensional biomedical cohorts ($p \gg n$) to million-sample vision and cybersecurity streams ($N > 2\times 10^6$). Conventional consensus clustering methods rely on dense $O(N^2)$ co-association matrices and $O(N^3)$ eigendecompositions, hitting an immediate memory wall beyond $N \approx 4{,}000$ samples. Conversely, fast landmark-based approximations often degrade under heavy-tailed outliers, mixed continuous/binary feature scales, and unadjusted batch shifts. In this paper, we present \textbf{RMT-GLS}, a dual-scale big data consensus clustering framework that preserves exact spectral-conformal rigor on small cohorts ($N \le 1{,}500$) while transitioning seamlessly to an $O(N)$ streaming architecture for large-scale datasets ($N > 1{,}500$). The scalable branch integrates mixed-type dispersion gating, $25{,}000$-landmark Marchenko--Pastur random-matrix SVD, four-geometry conformal inlier scoring, Iteratively Reweighted Least Squares (IRLS) multi-view bipartite anchor SVD, and reliability-damped core-anchor label diffusion. Evaluated across 60 heterogeneous datasets up to $N = 2{,}280{,}090$ cybersecurity flows (\texttt{unsw\_nb15}) and $60{,}000$ vision embeddings (\texttt{cifar10}), RMT-GLS completes all 60 datasets in a mean of $3.11\,\mathrm{s}$ per dataset, achieves $0.8628$ ARI on \texttt{cifar10} and $0.7259$ ARI on \texttt{dry\_bean}, and improves paired known-$K$ mean ARI across 55 cohorts from $0.4270$ to $0.5195$.
+
+\keywords{Big Data Clustering \and Bipartite Anchor Diffusion \and Random Matrix Theory \and Conformal Calibration \and Multi-View SVD.}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Clustering at scale is a foundational primitive in big data analytics, spanning genomic subtyping, satellite land-cover classification, image representation discovery, and network intrusion detection~\cite{fred2005combining,liu2010large}. Yet a single-regime clustering pipeline rarely suffices across real-world repositories:
+\begin{itemize}
+  \item \textbf{Memory Wall at $N > 4{,}000$:} Materializing a single dense float64 affinity or co-association matrix requires $28.8\,\mathrm{GB}$ at $N=60{,}000$ (\texttt{cifar10}), $2.7\,\mathrm{TB}$ at $N=581{,}012$ (\texttt{covertype}), and $41.6\,\mathrm{TB}$ at $N=2{,}280{,}090$ (\texttt{unsw\_nb15}).
+  \item \textbf{Small-$N$, High-$p$ Vulnerability:} Purely linear landmarked methods sacrifice accuracy on small biomedical cohorts ($N \le 1{,}500$) where heavy-tailed outliers, irrelevant features, and batch shifts dominate~\cite{senbabaoglu2014critical,haghverdi2018batch}.
+\end{itemize}
+
+To resolve both bottlenecks without label leakage, we introduce \textbf{\texttt{RMT-GLS}}, unifying four specialized team contributions---dual-metric spectral consensus (\texttt{DualLap-EC}), conformal Generalized Least-Squares (\texttt{ConforGLS}), core-anchor bipartite diffusion (\texttt{SR-ABGC}), and IRLS multi-view SVD (\texttt{MultiView-SVD})---under a dual-scale threshold at $N=1{,}500$.
+
+\section{The \texttt{RMT-GLS} Architecture}
+\label{sec:method}
+
+Let $X \in \mathbb{R}^{n \times p}$ be the unsupervised Stage-P2 standardized matrix.
+
+\subsection{Large-Scale $O(N)$ Streaming Pipeline ($N > 1{,}500$)}
+\begin{enumerate}
+  \item \textbf{Mixed Continuous/Binary Feature Gating:} Continuous features ($>3$ unique values) are scored via $0.5\max(\mathrm{MAD}_s, \mathrm{IQR}_s) + 0.5\sigma_{\mathrm{trim}}$, while binary/ternary features use Bernoulli dispersion $2\sqrt{p_j(1-p_j)}$. Separate $z$-scoring yields gates $g_j \in [0.65, 1.0]$ and gated matrix $X_g = X \odot g^\top$.
+  \item \textbf{Landmark Marchenko--Pastur SVD:} For $N > 25{,}000$, we sample $n_{\mathrm{fit}} = 25{,}000$ landmarks. Singular modes exceeding the Marchenko--Pastur edge $\lambda_+ = \sigma_{\mathrm{MP}}^2(1 + \sqrt{p/n_{\mathrm{fit}}})^2$~\cite{marchenko1967distribution} form $Z_{\mathrm{fit}}$.
+  \item \textbf{Conformal Inlier Scoring:} Combining $Q$-residual, ECOD~\cite{li2022ecod}, and Isolation Forest~\cite{liu2008isolation} into anomaly score $a_i$, an adaptive MAD fence $\mathcal{C} = \{a_j : a_j \le \mathrm{med}(a) + 2.5\,\mathrm{MAD}(a)\}$ produces conformal $p$-values $p_i^{\mathrm{conf}}$~\cite{vovk2005algorithmic} and structural reliabilities $s_i^{\mathrm{struct}} = \mathrm{clip}(\sigma(-0.8(a_i - 2.2)), 0.05, 1.0)$.
+  \item \textbf{IRLS Multi-View Bipartite SVD:} Over views $[Z_{\mathrm{fit}}, Z_{\mathrm{cos}}, V_3^q]$, $k$-NN anchor graphs $Z^{(v)} \in \mathbb{R}^{n_{\mathrm{fit}} \times m}$ ($m \le 180$) are fused via IRLS weights $w_v \propto \|S - Z^{(v)}\|_F^{-1}$ and decomposed by normalized bipartite SVD.
+  \item \textbf{Core-Anchor Bipartite Label Diffusion:} Sample reliabilities $r_i = 0.60\,s_i^{\mathrm{struct}} + 0.40\,\bar{a}_{\mathrm{view},i}$ restrict anchor K-Means to reliable cores ($r_i \ge 0.75$). Sparse affinities $W_{ia} \propto \exp(-\|x_i - c_a\|_2^2/(2\sigma_i^2))\sqrt{r_i r_a^{\mathrm{anch}}}$ diffuse labels from view-aligned prior $P^{(0)}$ via:
+  \begin{equation}
+    P_{\mathrm{anch}}^{(t)} = D_c^{-1} W^\top (P^{(t)} \odot r^{1.5}), \quad
+    P_i^{(t+1)} = (1 - \alpha_i) P_i^{(0)} + \alpha_i (D_r^{-1} W P_{\mathrm{anch}}^{(t)})_i,
+  \end{equation}
+  with damping $\alpha_i = \mathrm{clip}(0.95(1-r_i), 0.04, 0.88)$, assigning all $N$ points in $O(N)$.
+\end{enumerate}
+
+\subsection{Dense Spectral-Conformal Branch ($N \le 1{,}500$)}
+For $N \le 1{,}500$, \texttt{RMT-GLS} applies Gavish--Donoho RMT shrinkage~\cite{gavish2014optimal}, four-geometry conformal trimming (adding gated LOF/$k$-NN~\cite{breunig2000lof}), mutual-nearest-neighbor orthogonal-subspace batch deconfounding~\cite{haghverdi2018batch}, winsorized MAD-screened Euclidean/Cosine/Spearman RBF + mutual-$k$NN Laplacians~\cite{ng2001spectral,zelnik2004self}, and minority-balanced Correlated-GLS consensus $w_{\mathrm{GLS}} \propto \hat{\Sigma}_E^{-1}\mathbf{1}$ with $pc$-normal null gating~\cite{senbabaoglu2014critical}.
+
+\begin{algorithm}[t]
+\caption{\texttt{RMT-GLS} Dual-Scale Consensus}
+\label{alg:bda}
+\begin{algorithmic}[1]
+\REQUIRE Standardized $X \in \mathbb{R}^{n \times p}$, optional $K_{\mathrm{target}}$
+\IF{$n \le 1{,}500$}
+  \STATE Run RMT shrinkage, 4-geometry conformal calibration, and MNN batch alignment
+  \STATE Fuse \texttt{DualLap-EC} + \texttt{ConforGLS} views via minority-balanced Correlated-GLS
+\ELSE
+  \STATE Apply mixed dispersion gates; subsample $\min(n, 25{,}000)$ landmarks
+  \STATE Compute MP-RMT SVD $Z_{\mathrm{fit}}$, conformal $s^{\mathrm{struct}}$, and IRLS Bipartite SVD views
+  \STATE Select $\hat{K}$ via \texttt{SR-K} if $K_{\mathrm{target}}$ is \texttt{None}; run core-anchor diffusion in $O(n)$
+\ENDIF
+\RETURN Cluster labels $\hat{y}$ and $\hat{K}$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Evaluation}
+\label{sec:exp}
+
+We benchmarked all five methods in single-threaded CPU execution (\texttt{seed=42}) across \textbf{60 datasets}: 47 real-world cohorts and 13 synthetic stress suites ($N=42$ to $2{,}280{,}090$). Dense $O(N^2)$ methods (\texttt{DualLap-EC}, \texttt{ConforGLS}) were capped at $N \le 4{,}000$. Results appear in Tables~\ref{tab:bda_main}--\ref{tab:bda_large} and Figs.~\ref{fig:bda_c55}--\ref{fig:bda_large}.
+
+\begin{table}[t]
+\centering
+\caption{Benchmark summary across Common 55 ($N \le 4{,}000$) and All 60 datasets.}
+\label{tab:bda_main}
+\begin{tabular}{llcccc}
+\toprule
+Regime & Method & Done & Mean ARI & Mean NMI & Mean Time (s) \\
+\midrule
+\multirow{5}{*}{\texttt{fixed\_k} (55)}
+  & \textbf{\texttt{RMT-GLS}} & 55/55 & \textbf{0.5195} & \textbf{0.5395} & 2.50 \\
+  & \texttt{ConforGLS}        & 55/55 & 0.4270 & 0.4604 & 7.80 \\
+  & \texttt{MultiView-SVD}    & 55/55 & 0.4259 & 0.4591 & 2.65 \\
+  & \texttt{DualLap-EC}       & 55/55 & 0.4235 & 0.4625 & 4.41 \\
+  & \texttt{SR-ABGC}          & 55/55 & 0.3292 & 0.3594 & \textbf{2.41} \\
+\midrule
+\multirow{3}{*}{\texttt{fixed\_k} (60)}
+  & \textbf{\texttt{RMT-GLS}} & 60/60 & \textbf{0.5102} & \textbf{0.5329} & 3.11 \\
+  & \texttt{MultiView-SVD}    & 60/60 & 0.4243 & 0.4608 & 2.70 \\
+  & \texttt{SR-ABGC}          & 60/60 & 0.3399 & 0.3694 & \textbf{2.68} \\
+\midrule
+\multirow{3}{*}{\texttt{unknown\_k} (60)}
+  & \textbf{\texttt{RMT-GLS}} & 60/60 & \textbf{0.4245} & \textbf{0.4808} & 1.70 \\
+  & \texttt{MultiView-SVD}    & 60/60 & 0.4084 & 0.4474 & 7.20 \\
+  & \texttt{SR-ABGC}          & 60/60 & 0.3398 & 0.3785 & \textbf{1.66} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Large-scale ($N > 4{,}000$) \texttt{fixed\_k} ARI / NMI across scalable methods.}
+\label{tab:bda_large}
+\begin{tabular}{lrccc}
+\toprule
+Dataset & $N$ & \texttt{RMT-GLS} & \texttt{SR-ABGC} & \texttt{MultiView-SVD} \\
+\midrule
+\texttt{dry\_bean}  & 13{,}611    & \textbf{0.7259 / 0.7549} & 0.6579 / 0.7073 & 0.6996 / 0.7440 \\
+\texttt{har}        & 10{,}299    & 0.3167 / 0.4775 & 0.3250 / 0.4761 & \textbf{0.4256 / 0.5609} \\
+\texttt{cifar10}    & 60{,}000    & \textbf{0.8628 / 0.8779} & 0.8526 / 0.8681 & 0.7617 / 0.8342 \\
+\texttt{covertype}  & 581{,}012   & 0.0418 / 0.1051 & \textbf{0.0651} / 0.1481 & 0.0535 / \textbf{0.1721} \\
+\texttt{unsw\_nb15} & 2{,}280{,}090 & 0.0919 / 0.0851 & \textbf{0.3852 / 0.1959} & 0.0933 / 0.0858 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{../paper_figures/fig1_common55_comparison.pdf}
+\caption{Common-55 ($N \le 4{,}000$) Mean ARI and NMI under \texttt{fixed\_k} and \texttt{unknown\_k}.}
+\label{fig:bda_c55}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{../paper_figures/fig3_large_scale_and_batch.pdf}
+\caption{Large-scale $O(N)$ ARI ($N > 4{,}000$) and batch-shift stress suite recovery.}
+\label{fig:bda_large}
+\end{figure}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\texttt{RMT-GLS} overcomes the $O(N^2)$ memory barrier of classical consensus clustering while retaining RMT denoising, conformal outlier resistance, and batch harmonization, achieving top accuracy across 60 multi-domain datasets.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+\end{document}

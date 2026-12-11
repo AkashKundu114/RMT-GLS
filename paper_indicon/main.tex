@@ -1,0 +1,92 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+% IEEE INDICON guidelines: max 6 A4 pages, double-blind anonymized, no page numbers/headers/footers.
+\pagestyle{empty}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+
+\begin{document}
+
+\title{Resource-Bounded Multi-Scale Consensus Clustering via Random-Matrix Denoising and Core-Anchor Diffusion}
+
+\author{\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+Double-Blind Review Submission}}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Deploying consensus clustering under strict memory and CPU budgets is challenging when workloads span from small high-dimensional omics ($p \gg n$) to million-sample tabular and network streams. Dense $O(N^2)$ spectral consensus methods exceed host RAM above $N \approx 4{,}000$, whereas fast approximate methods suffer severe accuracy drops on batch-shifted or heavy-tailed cohorts. We present \textbf{RMT-GLS}, a resource-bounded dual-scale consensus algorithm that routes at $N=1{,}500$ between dense random-matrix-whitened Correlated-GLS consensus ($N \le 1{,}500$) and an $O(N)$ pipeline combining mixed-type dispersion gating, $25{,}000$-landmark Marchenko--Pastur SVD, IRLS multi-view bipartite SVD, and reliability-damped core-anchor diffusion ($N > 1{,}500$). Under single-threaded CPU execution across 60 datasets up to $N=2{,}280{,}090$, RMT-GLS achieves $0.5195$ paired known-$K$ mean ARI ($+0.0925$ over baselines) in $2.50\,\mathrm{s}$ mean runtime, and completes all 60 datasets in $1.70\,\mathrm{s}$ mean runtime under unknown-$K$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Consensus clustering, random matrix theory, conformal calibration, generalized least squares, bipartite anchor graphs.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Practical clustering systems must operate reliably under constrained RAM and single-threaded CPU budgets while handling both $p \gg n$ biomedical cohorts and $N > 10^6$ tabular/cyber streams~\cite{fred2005combining,liu2010large}. Dense $O(N^2)$ methods (\texttt{DualLap-EC}, \texttt{ConforGLS}) cannot materialize pairwise matrices beyond $N \approx 4{,}000$ on standard workstations, while $O(N)$ methods (\texttt{SR-ABGC}, \texttt{MultiView-SVD}) lose accuracy on batch-confounded data~\cite{haghverdi2018batch}. \textbf{\texttt{RMT-GLS}} resolves this trade-off via dual-scale routing.
+
+\section{Dual-Scale \texttt{RMT-GLS} Formulation}
+Given Stage-P2 standardized $X \in \mathbb{R}^{n \times p}$:
+\begin{enumerate}
+  \item \textbf{Dense Branch ($N \le 1{,}500$):} Gavish--Donoho RMT shrinkage~\cite{gavish2014optimal} extracts signal coordinates $Z_{\mathrm{sig}}$; four anomaly detectors ($Q$-residual, ECOD~\cite{li2022ecod}, Isolation Forest~\cite{liu2008isolation}, gated LOF/$k$-NN~\cite{breunig2000lof}) yield adaptive-fence conformal $p$-values $p_i^{\mathrm{conf}}$~\cite{vovk2005algorithmic}. Orthogonal-subspace MNN alignment removes latent batch shifts~\cite{haghverdi2018batch}, and dual-metric RBF/mutual-$k$NN Laplacians~\cite{ng2001spectral,zelnik2004self} are fused via minority-balanced Correlated-GLS weights $w_{\mathrm{GLS}} \propto \hat{\Sigma}_E^{-1}\mathbf{1}$.
+  \item \textbf{Scalable $O(N)$ Branch ($N > 1{,}500$):} Mixed continuous/binary dispersion gates ($g \in [0.65, 1.0]$) feed $\min(N, 25{,}000)$ landmarks into Marchenko--Pastur SVD~\cite{marchenko1967distribution}, conformal $s_i^{\mathrm{struct}}$, IRLS bipartite anchor SVD, and core-prioritized ($r_i \ge 0.75$) bipartite label diffusion in $O(N)$.
+\end{enumerate}
+
+\section{Experimental Results}
+We evaluated all five methods under single-threaded CPU limits across 60 datasets (47 cohorts + 13 synthetic suites), capping $O(N^2)$ dense methods at $N \le 4{,}000$. Table~\ref{tab:indicon_main} and Figs.~\ref{fig:indicon_pareto}--\ref{fig:indicon_large} confirm that \texttt{RMT-GLS} dominates the ARI-vs-runtime Pareto frontier, achieving $0.5102$ ARI across all 60 \texttt{fixed\_k} datasets ($3.11\,\mathrm{s}$ mean) and $0.4245$ ARI across all 60 \texttt{unknown\_k} datasets ($1.70\,\mathrm{s}$ mean).
+
+\begin{table}[t]
+\centering
+\caption{Paired Common-55 ($N \le 4{,}000$) and All-60 Benchmark Summary.}
+\label{tab:indicon_main}
+\scriptsize
+\begin{tabular}{llcccc}
+\toprule
+Regime & Method & Done & ARI & NMI & Time (s) \\
+\midrule
+\multirow{5}{*}{\texttt{fixed\_k} (55)}
+  & \textbf{\texttt{RMT-GLS}} & 55 & \textbf{0.5195} & \textbf{0.5395} & 2.50 \\
+  & \texttt{ConforGLS}        & 55 & 0.4270 & 0.4604 & 7.80 \\
+  & \texttt{MultiView-SVD}    & 55 & 0.4259 & 0.4591 & 2.65 \\
+  & \texttt{DualLap-EC}       & 55 & 0.4235 & 0.4625 & 4.41 \\
+  & \texttt{SR-ABGC}          & 55 & 0.3292 & 0.3594 & \textbf{2.41} \\
+\midrule
+\multirow{3}{*}{\texttt{fixed\_k} (60)}
+  & \textbf{\texttt{RMT-GLS}} & 60 & \textbf{0.5102} & \textbf{0.5329} & 3.11 \\
+  & \texttt{MultiView-SVD}    & 60 & 0.4243 & 0.4608 & 2.70 \\
+  & \texttt{SR-ABGC}          & 60 & 0.3399 & 0.3694 & \textbf{2.68} \\
+\midrule
+\multirow{3}{*}{\texttt{unknown\_k} (60)}
+  & \textbf{\texttt{RMT-GLS}} & 60 & \textbf{0.4245} & \textbf{0.4808} & 1.70 \\
+  & \texttt{MultiView-SVD}    & 60 & 0.4084 & 0.4474 & 7.20 \\
+  & \texttt{SR-ABGC}          & 60 & 0.3398 & 0.3785 & \textbf{1.66} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../paper_figures/fig2_pareto_runtime_vs_ari.pdf}
+\caption{Pareto frontier of mean runtime per dataset (log scale) vs.\ Mean ARI.}
+\label{fig:indicon_pareto}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../paper_figures/fig3_large_scale_and_batch.pdf}
+\caption{Large-scale $O(N)$ ARI ($N > 4{,}000$) and batch-shift stress suite recovery.}
+\label{fig:indicon_large}
+\end{figure}
+
+\section{Conclusion}
+\texttt{RMT-GLS} achieves Pareto-optimal clustering accuracy and linear scalability under strict memory and CPU bounds across 60 multi-domain benchmarks.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
