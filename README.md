@@ -52,6 +52,8 @@ Evaluated across all **47 cohorts + 13 synthetic datasets** (`seed=42`, `--max-n
 
 ## Quick Start
 
+For complete mathematical formulations, equations, and step-by-step algorithms of all five methods, see [`ALGORITHMS.md`](ALGORITHMS.md).
+
 ```powershell
 # Run verification tests (13 tests)
 python -m pytest tests/test_suite.py -v
