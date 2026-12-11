@@ -6,6 +6,7 @@ import io
 import json
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -55,7 +56,8 @@ OPENML_IDS: dict[str, int] = {
 }
 
 
-def _save_cohort(cid: str, X: np.ndarray, y_raw: np.ndarray, source: str) -> dict:
+def _save_cohort(cid: str, X: np.ndarray, y_raw: np.ndarray, source: str) -> dict[str, Any]:
+    """Persist standardized features, integer labels, and metadata for one cohort."""
     _, y = np.unique(np.asarray(y_raw).astype(str), return_inverse=True)
     cdir = COHORTS_DIR / cid
     cdir.mkdir(parents=True, exist_ok=True)
@@ -75,6 +77,8 @@ def _save_cohort(cid: str, X: np.ndarray, y_raw: np.ndarray, source: str) -> dic
 
 
 def _clean_frame(df_x: pd.DataFrame) -> np.ndarray:
+    """Drop ID columns, one-hot encode categoricals, and median-impute numeric features."""
+    # Remove sample identifier columns so they never act as spurious features
     for col in list(df_x.columns):
         if str(col).lower() in ("id", "id_ref", "sample_id", "patient_id"):
             df_x = df_x.drop(columns=[col])
@@ -87,6 +91,7 @@ def _clean_frame(df_x: pd.DataFrame) -> np.ndarray:
 
 
 def main() -> None:
+    """Download missing sklearn/OpenML cohorts and update ``manifest.json``."""
     COHORTS_DIR.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.is_file() else {}
 
@@ -112,6 +117,7 @@ def main() -> None:
             y_raw = df[tcol].to_numpy()
             X = _clean_frame(df.drop(columns=[tcol]))
         elif did == 1085:
+            # OpenML 1085 (chemo_taxane) requires direct ARFF download when minio_url is absent
             with urllib.request.urlopen(info["url"], timeout=120) as r:
                 raw_txt = r.read().decode("utf-8", errors="replace")
             data, _ = arff.loadarff(io.StringIO(raw_txt))

@@ -13,6 +13,8 @@ from sklearn.decomposition import TruncatedSVD
 
 @dataclass
 class SpectralSummary:
+    """RMT-denoised spectral representation, robust Q-residuals, and DIVI+ feature priors."""
+
     X_proc: np.ndarray
     X_rank: np.ndarray
     Z_sig: np.ndarray         # Gavish-Donoho shrunk signal coords (n, r_sig)
@@ -30,6 +32,7 @@ class SpectralSummary:
 
 
 def _gavish_donoho_omega(beta: float) -> float:
+    """Compute the Gavish-Donoho (2014) optimal hard-thresholding coefficient for aspect ratio beta."""
     return float(0.56 * beta**3 - 0.95 * beta**2 + 1.82 * beta + 1.43)
 
 
@@ -39,6 +42,7 @@ def _exact_thin_svd(X_c: np.ndarray, max_rank: int | None = None) -> tuple[np.nd
     rmax = min(n - 1, p) if max_rank is None else min(max_rank, n - 1, p)
     rmax = max(1, rmax)
     if n <= 1200 and p > 2 * n:
+        # Isometric Gram eigendecomposition avoids O(n * p^2) SVD cost in high-dimensional p >> n regimes
         gram = X_c @ X_c.T
         gram = 0.5 * (gram + gram.T)
         evals, evecs = eigh(gram)
@@ -57,6 +61,7 @@ def _exact_thin_svd(X_c: np.ndarray, max_rank: int | None = None) -> tuple[np.nd
 
 
 def _column_pct_rank(vals: np.ndarray) -> np.ndarray:
+    """Map feature scores to normalized percentile ranks in [0, 1]."""
     p = vals.size
     if p <= 1:
         return np.ones_like(vals, dtype=np.float64) * 0.5
@@ -66,7 +71,7 @@ def _column_pct_rank(vals: np.ndarray) -> np.ndarray:
 
 def _sym_knn_laplacian_smoothness(Z_emb: np.ndarray, X_cols: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Corrected [0, 2] normalized Laplacian smoothness + self-tuning Zelnik-Manor affinity."""
-    n, p = X_cols.shape
+    n, _ = X_cols.shape
     k_nn = min(n - 1, max(3, min(15, int(np.floor(np.sqrt(n))))))
     dists = cdist(Z_emb, Z_emb, metric="euclidean")
     np.fill_diagonal(dists, np.inf)
@@ -116,11 +121,11 @@ def compute_spectral_and_divi_summary(
     n, p = X.shape
     X_c = X - np.mean(X, axis=0, keepdims=True)
 
-    U_full, s_full, Vt_full = _exact_thin_svd(X_c)
+    U_full, s_full, _ = _exact_thin_svd(X_c)
     rmax = s_full.size
     beta = min(n, p) / float(max(n, p))
 
-    # Median bulk singular value heuristic + Gavish-Donoho hard threshold
+    # Estimate Marchenko-Pastur bulk noise scale from median singular value and apply Gavish-Donoho threshold
     s_med = float(np.median(s_full)) if rmax >= 3 else float(np.min(s_full))
     # Approximate MP median scale
     omega = _gavish_donoho_omega(beta)
@@ -131,8 +136,8 @@ def compute_spectral_and_divi_summary(
     r_sig = max(2, min(max_sig_rank, max(above, min(rmax, max(2, int(np.floor(np.sqrt(n))))))))
     r_sig = min(r_sig, rmax)
 
-    # Gavish-Donoho optimal Frobenius shrinker mapped onto scaled singular values
-    # Normalize threshold edge at tau_gd -> y_edge = 1 + sqrt(beta)
+    # Gavish-Donoho optimal Frobenius shrinker mapped onto scaled singular values;
+    # normalize threshold edge at tau_gd -> y_edge = 1 + sqrt(beta) (Marchenko-Pastur upper edge)
     scale_factor = tau_gd / (1.0 + np.sqrt(beta))
     y_vals = s_full[:r_sig] / max(scale_factor, 1e-12)
     s_shrunk = np.empty(r_sig, dtype=np.float64)

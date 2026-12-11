@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any
 import numpy as np
 
 
@@ -13,7 +13,7 @@ def generate_synth_highdim_tnoise(
     n_informative: int = 45,
     n_classes: int = 4,
     df_t: float = 3.0,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """High-dimensional cohort with heavy-tailed Student-t correlated & independent noise."""
     rng = np.random.default_rng(seed)
     counts = np.full(n_classes, n_samples // n_classes)
@@ -57,7 +57,7 @@ def generate_synth_imbalanced_omics(
     seed: int = 102,
     n_features: int = 400,
     n_informative: int = 40,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Imbalanced 4-class high-dimensional cohort ([100, 60, 30, 15], n=205)."""
     rng = np.random.default_rng(seed)
     counts = [100, 60, 30, 15]
@@ -97,7 +97,7 @@ def generate_synth_nonlinear_manifold(
     n_samples: int = 210,
     n_features: int = 250,
     n_informative: int = 30,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Three-class nonlinear radial/quadratic informative subspace + isotropic noise."""
     rng = np.random.default_rng(seed)
     counts = [70, 70, 70]

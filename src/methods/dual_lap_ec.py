@@ -1,9 +1,8 @@
 """DualLap-EC: Feature-Screened Multi-Metric Spectral & Error-Weighted Dissimilarity Consensus.
 
-Redesign (Phase 4 post-diagnosis revision, pre-Phase 5 freeze):
-  1. Replaces wrapper GA/PSO F(W) optimization (which anti-correlated with true ARI
-     on low-signal omics) with analytical, label-free MAD-contrast + dispersion screening
-     and extreme continuous winsorization.
+Design overview:
+  1. Analytical, label-free MAD-contrast + dispersion screening with extreme continuous
+     winsorization (replacing noisy wrapper optimization on low-signal omics).
   2. Dual-scale spectral portfolio:
        - Global RBF Normalized Laplacians across Robust-Euclidean, Pearson/Cosine,
          and Spearman Rank distances evaluated at d_mid..d_hi eigenvector bands
@@ -19,7 +18,7 @@ Redesign (Phase 4 post-diagnosis revision, pre-Phase 5 freeze):
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 from scipy.spatial.distance import pdist, squareform
@@ -35,6 +34,7 @@ def _winsorize_continuous(X: np.ndarray, q_lo: float = 0.005, q_hi: float = 0.99
     """Winsorize continuous columns at extreme sample quantiles to limit single-sample spikes."""
     n, p = X.shape
     if n < 25:
+        # Small-sample extreme quantiles are too noisy to clip reliably.
         return X.copy()
     Xw = X.copy()
     lo = np.quantile(Xw, q_lo, axis=0)
@@ -43,6 +43,7 @@ def _winsorize_continuous(X: np.ndarray, q_lo: float = 0.005, q_hi: float = 0.99
     for j in range(p):
         if span_ok[j]:
             col = Xw[:, j]
+            # Skip discrete/categorical columns so integer codes are not distorted.
             if len(np.unique(col[: min(n, 40)])) > 5:
                 Xw[:, j] = np.clip(col, lo[j], hi[j])
     return Xw
@@ -52,7 +53,7 @@ def compute_dual_feature_weights(
     X: np.ndarray,
     screen_gamma: float = 0.8,
     min_weight: float = 0.10,
-) -> Tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray]:
     """Compute label-free feature relevance weights in [min_weight, 1.0] and active ranking."""
     n, p = X.shape
     if p <= 1:
@@ -61,11 +62,13 @@ def compute_dual_feature_weights(
     med = np.median(X, axis=0)
     mad = np.median(np.abs(X - med), axis=0)
     sd = np.std(X, axis=0)
+    # Guard against zero MAD on sparse/skewed features while preserving outlier resistance.
     denom = np.maximum(mad, 0.15 * sd + 1e-6)
     q90 = np.percentile(X, 90.0, axis=0)
     q10 = np.percentile(X, 10.0, axis=0)
     contrast = (q90 - q10) / denom
 
+    # Log-compress heavy-tailed contrast/dispersion ratios before z-scoring into a soft gate.
     c_log = np.log1p(np.maximum(contrast, 0.0))
     c_med = float(np.median(c_log))
     c_sd = float(np.std(c_log)) + 1e-6
@@ -85,6 +88,7 @@ def compute_dual_feature_weights(
 def _pearson_cosine_distance(X: np.ndarray) -> np.ndarray:
     """Sample correlation (p >= 15) or cosine distance matrix in [0, 2]."""
     n, p = X.shape
+    # Center rows for Pearson correlation when enough features exist; keep uncentered cosine in low-D.
     Xc = (X - X.mean(axis=1, keepdims=True)) if p >= 15 else X
     norms = np.linalg.norm(Xc, axis=1, keepdims=True)
     norms = np.where(norms > 1e-12, norms, 1.0)
@@ -107,6 +111,7 @@ def _spearman_distance(X: np.ndarray) -> np.ndarray:
         sim = np.clip(Xrn @ Xrn.T, -1.0, 1.0)
         D = np.clip(1.0 - sim, 0.0, 2.0)
     else:
+        # Too few features for row-wise rank correlation; use normalized column ranks instead.
         X_colrank = np.column_stack([rankdata(X[:, j]) / max(1.0, float(n)) for j in range(p)])
         D = squareform(pdist(X_colrank, metric="euclidean")) if n > 1 else np.zeros((n, n))
     np.fill_diagonal(D, 0.0)
@@ -114,6 +119,7 @@ def _spearman_distance(X: np.ndarray) -> np.ndarray:
 
 
 def _euclidean_distance(X: np.ndarray) -> np.ndarray:
+    """Symmetric pairwise Euclidean distance matrix with zero diagonal."""
     n = X.shape[0]
     D = squareform(pdist(X, metric="euclidean")) if n > 1 else np.zeros((n, n))
     np.fill_diagonal(D, 0.0)
@@ -128,6 +134,7 @@ def _norm_laplacian_from_dist(D: np.ndarray) -> np.ndarray:
     scale = float(np.max(D))
     if scale <= 1e-12:
         return np.eye(n, dtype=np.float64)
+    # Normalize by dataset diameter for scale invariance across metrics and feature counts.
     A = np.exp(-D / (scale + 1e-12))
     A = np.maximum(0.5 * (A + A.T), 1e-8)
     np.fill_diagonal(A, 0.0)
@@ -137,7 +144,7 @@ def _norm_laplacian_from_dist(D: np.ndarray) -> np.ndarray:
     L_sym = 0.5 * (L_sym + L_sym.T)
     vals, vecs = np.linalg.eigh(L_sym)
     order = np.argsort(vals)
-    start = 1 if n > 2 else 0
+    start = 1 if n > 2 else 0  # Drop trivial constant eigenvector.
     return vecs[:, order[start:]]
 
 
@@ -154,7 +161,7 @@ def _sim_pca_coords(D: np.ndarray, max_dims: int) -> np.ndarray:
     return vecs[:, order[:use_d]] * np.sqrt(vals_pos)[None, :]
 
 
-def _self_tuning_knn_laplacian(D_dist: np.ndarray, knn_k_frac: float = 0.06) -> Tuple[np.ndarray, np.ndarray]:
+def _self_tuning_knn_laplacian(D_dist: np.ndarray, knn_k_frac: float = 0.06) -> tuple[np.ndarray, np.ndarray]:
     """Zelnik-Manor self-tuning mutual-kNN affinity & Ng-Jordan-Weiss Laplacian eigenvectors."""
     n = D_dist.shape[0]
     if n <= 3:
@@ -171,6 +178,7 @@ def _self_tuning_knn_laplacian(D_dist: np.ndarray, knn_k_frac: float = 0.06) -> 
     rows = np.arange(n)[:, None]
     mask[rows, nn_idx] = 1.0
     mask = np.maximum(mask, mask.T)
+    # Small 1e-6 floor keeps the affinity graph connected for stable eigendecomposition.
     A = A * mask + 1e-6
     A = 0.5 * (A + A.T)
     np.fill_diagonal(A, 0.0)
@@ -227,7 +235,7 @@ class DualLapEC(ClusteringMethod):
         if self.variant != "full":
             self.name = f"specdual_{self.variant}"
 
-    def _build_spectral_bank(self, X_clean: np.ndarray, k_hint_max: int) -> Dict[str, np.ndarray]:
+    def _build_spectral_bank(self, X_clean: np.ndarray, k_hint_max: int) -> dict[str, np.ndarray]:
         """Compute multi-scale spectral and PCA subspaces once per dataset."""
         n, p = X_clean.shape
         X_win = _winsorize_continuous(X_clean)
@@ -245,7 +253,7 @@ class DualLapEC(ClusteringMethod):
         D_rob = _euclidean_distance(X_w)
         knn_rob, _ = _self_tuning_knn_laplacian(D_rob, knn_k_frac=self.knn_k_frac)
 
-        bank: Dict[str, np.ndarray] = {
+        bank: dict[str, np.ndarray] = {
             "glap_rob": _norm_laplacian_from_dist(D_rob)[:, :max_dims],
             "knn_rob": knn_rob[:, :max_dims],
             "pca_rob": _sim_pca_coords(D_rob, max_dims=max_dims),
@@ -254,6 +262,7 @@ class DualLapEC(ClusteringMethod):
         if self.variant != "euconly":
             D_cos = _pearson_cosine_distance(X_w)
             if p > self.top_spear_cap:
+                # Cap Spearman rank computation to top-ranked features to bound high-D runtime.
                 top_idx = np.sort(np.argsort(rank_score)[::-1][: self.top_spear_cap])
                 X_top = X_win[:, top_idx] * weights[top_idx][None, :]
             else:
@@ -272,11 +281,11 @@ class DualLapEC(ClusteringMethod):
 
     def _cluster_for_k(
         self,
-        bank: Dict[str, np.ndarray],
+        bank: dict[str, np.ndarray],
         k: int,
         n: int,
         seed: int,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float, Dict[str, Any]]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, dict[str, Any]]:
         """Generate multi-scale partitions in spectral/PCA views and fuse via floored weighted consensus."""
         kk = min(max(2, int(k)), max(2, n - 1)) if n > 2 else 1
         d_mid = min(n - 1, max(kk + 3, int(round(0.05 * n))))
@@ -284,10 +293,10 @@ class DualLapEC(ClusteringMethod):
         d_k = min(n - 1, max(2, kk))
         d_k2 = min(n - 1, max(kk + 2, 4))
 
-        base_labels: List[np.ndarray] = []
-        base_spaces: List[np.ndarray] = []
+        base_labels: list[np.ndarray] = []
+        base_spaces: list[np.ndarray] = []
 
-        # 1. Global RBF Laplacians across mid/high eigenvector bandwidths (sparse & t-noise signal modes)
+        # 1. Global RBF Laplacians across mid/high eigenvector bands (recovers sparse/heavy-tail modes).
         for v_idx, key in enumerate(["glap_rob", "glap_cos", "glap_spear"]):
             if key not in bank:
                 continue
@@ -298,7 +307,7 @@ class DualLapEC(ClusteringMethod):
                 base_labels.append(lbl.astype(int))
                 base_spaces.append(Zd)
 
-        # 2. Local self-tuning k-NN Laplacians at exact k (Ng-Jordan-Weiss row-normalized) and k+2
+        # 2. Local self-tuning k-NN Laplacians at exact k (Ng-Jordan-Weiss row-normalized) and k+2.
         for v_idx, key in enumerate(["knn_rob", "knn_cos"]):
             if key not in bank:
                 continue
@@ -312,7 +321,7 @@ class DualLapEC(ClusteringMethod):
                 base_labels.append(lbl.astype(int))
                 base_spaces.append(Zd)
 
-        # 3. Screened Similarity-PCA + hierarchical Ward views
+        # 3. Screened Similarity-PCA + hierarchical Ward views.
         for key in ("pca_rob", "pca_cos"):
             if key not in bank:
                 continue
@@ -346,7 +355,7 @@ class DualLapEC(ClusteringMethod):
             raw_scores = raw_scores - np.max(raw_scores)
             w_soft = np.exp(raw_scores)
             w_soft /= max(float(np.sum(w_soft)), 1e-12)
-            # Mix with 0.30 uniform floor so minority metric/manifold winners stay active
+            # Mix with 0.30 uniform floor so minority metric/manifold winners stay active.
             w = 0.70 * w_soft + 0.30 * (1.0 / float(M))
             w /= float(np.sum(w))
 
@@ -355,6 +364,7 @@ class DualLapEC(ClusteringMethod):
             for m in range(M):
                 H_w += w[m] * A_list[m]
                 D_H += w[m] * (1.0 - A_list[m])
+            # Penalize persistent pairwise disagreement (D_H) to sharpen consensus boundaries.
             H_net = np.clip(H_w - self.alpha_dissim * D_H, 0.0, 1.0)
 
         np.fill_diagonal(H_net, 1.0)
@@ -400,7 +410,8 @@ class DualLapEC(ClusteringMethod):
         diag = {"weights": w, "pac": pac, "sil_cons": sil_cons, "sil_geom": sil_geom, "n_base_views": M, "H_net": H_net}
         return final_lbl, H_net, D_cons, float(q_score), diag
 
-    def fit(self, X: np.ndarray, n_clusters: Optional[int] = None, seed: int = 42, **kwargs: Any) -> "DualLapEC":
+    def fit(self, X: np.ndarray, n_clusters: int | None = None, seed: int = 42, **kwargs: Any) -> DualLapEC:
+        """Fit DualLap-EC on X, selecting K automatically via PAC + Silhouette if n_clusters is None."""
         t0 = time.perf_counter()
         X_clean = sanitize_input(X)
         n, p = X_clean.shape
@@ -450,7 +461,7 @@ class DualLapEC(ClusteringMethod):
         return self
 
 
-V3_NEWALGO_NAMES: List[str] = [
+V3_NEWALGO_NAMES: list[str] = [
     "specdual_ec",
     "specdual_noscreen",
     "specdual_uniform",
@@ -465,7 +476,7 @@ def build_v3_newalgo_suite(
     knn_k_frac: float = 0.06,
     top_spear_cap: int = 1500,
     consensus_linkage: str = "average",
-) -> Dict[str, ClusteringMethod]:
+) -> dict[str, ClusteringMethod]:
     """Build primary DualLap-EC and its three matched ablation variants."""
     kw = dict(
         screen_gamma=screen_gamma,

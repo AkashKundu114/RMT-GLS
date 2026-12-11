@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any
 import numpy as np
 
 
@@ -13,7 +13,7 @@ def generate_synth_sparse_highdim(
     n_informative: int = 30,
     n_classes: int = 4,
     noise_std: float = 0.65,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """High-dimensional sparse-signal dataset with correlated & heavy noise features.
 
     Only ``n_informative`` features carry cluster signal; remaining features are
@@ -68,7 +68,7 @@ def generate_synth_batch_shift(
     n_features: int = 300,
     n_informative: int = 40,
     n_classes: int = 3,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Multi-batch dataset with additive & multiplicative technical batch effects."""
     rng = np.random.default_rng(seed)
     counts = np.array([90, 80, 70]) if n_samples == 240 and n_classes == 3 else np.full(n_classes, n_samples // n_classes)
@@ -116,7 +116,7 @@ def generate_synth_hetero_reliability(
     n_samples: int = 210,
     n_features: int = 200,
     n_informative: int = 35,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Three-cluster dataset with deliberately heterogeneous cluster reliability.
 
     - Cluster 0: tight, well-separated core (high reliability)

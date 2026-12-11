@@ -17,12 +17,7 @@ from sklearn.ensemble import IsolationForest
 from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .dual_lap_ec import (
-    _pearson_cosine_distance,
-    _winsorize_continuous,
-    compute_dual_feature_weights,
-)
-from .confor_gls.consensus_solver import _finalize_tiers
+from .dual_lap_ec import _pearson_cosine_distance
 from .confor_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
 from .confor_gls.outlier_engine import OutlierDecomposition, _robust_z_positive
 from .confor_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
@@ -309,6 +304,7 @@ def compute_spectral_summary_fast(
 
 
 def _ecod_from_ranks(X: np.ndarray, ranks: np.ndarray) -> np.ndarray:
+    """Compute skewness-adjusted ECOD tail-probability outlier scores from precomputed column ranks."""
     n = X.shape[0]
     inv_np1 = np.float32(1.0 / float(n + 1))
     r = ranks.astype(np.float32, copy=False) * inv_np1
@@ -436,6 +432,7 @@ def compute_outlier_scores_fast(
 
 
 def _silhouette_01_fast(Z: np.ndarray, labels: np.ndarray, seed: int = 42) -> float:
+    """Return silhouette score rescaled to [0, 1], subsampled for large n."""
     uniq = np.unique(labels)
     if uniq.size < 2 or uniq.size >= Z.shape[0]:
         return 0.0
@@ -447,6 +444,7 @@ def _silhouette_01_fast(Z: np.ndarray, labels: np.ndarray, seed: int = 42) -> fl
 
 
 def _fit_spectral_knn_fast(Z: np.ndarray, k: int, seed: int) -> np.ndarray:
+    """Cluster Z using a self-tuning k-NN normalized Laplacian and k-means++."""
     n = Z.shape[0]
     k_eff = min(k, n - 1)
     if k_eff < 2:
@@ -481,6 +479,7 @@ def _fit_spectral_knn_fast(Z: np.ndarray, k: int, seed: int) -> np.ndarray:
 
 
 def _compute_loo_eci(active: list[BaseViewPartition], n: int) -> list[dict[int, float]]:
+    """Compute leave-one-out entropy-based cluster stability indices (ECI) per view."""
     M = len(active)
     in_bag_mask = np.zeros((M, n), dtype=bool)
     for m_idx, p_item in enumerate(active):
@@ -730,6 +729,7 @@ def build_ensemble_fast(
 
 
 def _spearman_distance_fast(X: np.ndarray) -> np.ndarray:
+    """Compute pairwise Spearman correlation distance (or column-rank Euclidean for p < 15)."""
     n, p = X.shape
     if n <= 1:
         return np.zeros((n, n), dtype=np.float64)
@@ -774,6 +774,7 @@ def _norm_laplacian_partial(D: np.ndarray, max_dims: int) -> np.ndarray:
 def _self_tuning_knn_laplacian_partial(
     D_dist: np.ndarray, max_dims: int, knn_k_frac: float = 0.06
 ) -> np.ndarray:
+    """Partial eigensolver for self-tuning mutual-kNN normalized Laplacian."""
     n = D_dist.shape[0]
     if n <= 3:
         return np.eye(n, dtype=np.float64)
@@ -824,7 +825,7 @@ def append_dms_views_fast(
     top_spear_cap: int = 1500,
     knn_k_frac: float = 0.06,
 ) -> None:
-    """Append SpecDual non-Euclidean spectral views to pool using partial eigensolvers."""
+    """Append DualLap-EC non-Euclidean spectral views to pool using partial eigensolvers."""
     n, p = X_win.shape
     X_screened = X_win * w_feat[None, :]
     max_dims = min(max(16, k_use + 8, int(round(0.08 * n)) + 2), max(2, n - 1))
@@ -972,6 +973,7 @@ def compute_rho_baselines_fast(
     rho_min: float = 0.05,
     rho_max: float = 0.94,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute per-view sample reliabilities (rho), chance co-association baselines (b_m), and ECI weights."""
     M = len(pool.partitions)
     n = out.s_struct.shape[0]
     rho_mat = np.clip(0.60 * q_loc_mat + 0.40 * out.s_struct[None, :], rho_min, rho_max)
@@ -1001,6 +1003,8 @@ def solve_gls_weights(
     k_regime: str = "fixed_k",
 ) -> tuple[np.ndarray, str]:
     """Solve shrinkage-regularized Correlated-GLS weights with closed-form KKT / uniform-fallback gate."""
+    # Downweights redundant/correlated views via LOO residual covariance so they do not
+    # double-count, while the uniform gate avoids overfitting when view variances match.
     M = T_sample.shape[0]
     if not use_gls or M < 3:
         return np.full(M, 1.0 / max(1, M), dtype=np.float64), "uniform"
@@ -1054,6 +1058,7 @@ def solve_gls_weights(
 
 
 def _wanmi_fast(cand: np.ndarray, pool: EnsemblePool, w_part: np.ndarray) -> float:
+    """Compute GLS-weighted average NMI between a candidate partition and ensemble views."""
     tot = 0.0
     w_sum = 0.0
     for m_idx, p_item in enumerate(pool.partitions):
@@ -1067,6 +1072,7 @@ def _wanmi_fast(cand: np.ndarray, pool: EnsemblePool, w_part: np.ndarray) -> flo
 
 
 def _pc_normal_null_ratio_fast(Z: np.ndarray, labels: np.ndarray, seed: int) -> float:
+    """Compute observed-to-Gaussian-null silhouette ratio to gate unimodal null cohorts."""
     uniq = np.unique(labels)
     k = int(uniq.size)
     n = Z.shape[0]

@@ -1,4 +1,4 @@
-"""Mixed-type (continuous MAD/IQR + binary Bernoulli) dispersion feature gates from DeGSA-FS."""
+"""Mixed-type (continuous MAD/IQR + binary Bernoulli) dispersion feature gates for SR-ABGC."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ def compute_mixed_feature_gates(X: np.ndarray, min_gate: float = 0.65) -> np.nda
             tstd = float(np.std(trimmed)) if len(trimmed) > 2 else float(np.std(col))
             disp[j] = 0.5 * max(mad, iqr) + 0.5 * tstd
 
+    # Normalize binary and continuous dispersion separately because Bernoulli and MAD/IQR scales differ
     for mask in (~is_bin, is_bin):
         if not np.any(mask):
             continue

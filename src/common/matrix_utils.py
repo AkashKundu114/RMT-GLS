@@ -44,6 +44,11 @@ def coassociation_matrix(
         ``present_mask[i] == False`` (or ``labels[i] < 0``).
     present_mask:
         Optional boolean array of shape (n,).
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray]
+        Co-association matrix ``A`` and pairwise observation mask ``M``.
     """
     if present_mask is None:
         present = labels >= 0
@@ -73,6 +78,7 @@ def align_labels(ref_labels: np.ndarray, target_labels: np.ndarray) -> np.ndarra
         for j, rc in enumerate(ref_u):
             cost[i, j] = np.sum(t_mask & (ref == rc))
 
+    # Maximize total cluster overlap via Hungarian matching; assign fresh IDs to unmatched clusters
     r_ind, c_ind = linear_sum_assignment(-cost)
     mapping = {int(tgt_u[ri]): int(ref_u[ci]) for ri, ci in zip(r_ind, c_ind)}
     next_id = int(max(ref_u.max(), tgt_u.max()) + 1)
@@ -160,6 +166,7 @@ def dunn_index(X: np.ndarray, labels: np.ndarray) -> float:
         if len(idx) > 1:
             sub = D[np.ix_(idx, idx)]
             max_diam = max(max_diam, float(sub.max()))
+    # Guard against degenerate zero-diameter clusters
     if max_diam <= 1e-12:
         return 0.0
 
@@ -181,6 +188,7 @@ def compute_internal_metrics(X: np.ndarray, labels: np.ndarray) -> dict[str, flo
     unique_c = np.unique(labels)
     if len(unique_c) < 2 or len(unique_c) >= len(labels):
         return {"silhouette": 0.0, "davies_bouldin": 10.0, "calinski_harabasz": 0.0, "dunn": 0.0}
+    # Fall back to worst-case sentinels so degenerate partitions never abort evaluation
     try:
         sil = float(silhouette_score(X, labels))
     except Exception:

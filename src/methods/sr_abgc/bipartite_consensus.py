@@ -17,6 +17,8 @@ from ...common.matrix_utils import align_labels
 
 @dataclass
 class SRABGCModel:
+    """Fitted SR-ABGC consensus model with cluster centers for O(N) inductive prediction."""
+
     labels: np.ndarray
     cluster_centers: np.ndarray
     n_anchors: int
@@ -76,7 +78,8 @@ def run_sr_abgc(
         P0 = P0[:, keep_cols]
         P0 = P0 / np.maximum(np.sum(P0, axis=1, keepdims=True), 1e-8)
 
-    # 2. Core-prioritized anchor selection in denoised geometry
+    # 2. Core-prioritized anchor selection in denoised geometry:
+    # Restricting anchors to high-reliability core samples (r >= 0.75) prevents boundary noise from distorting geometry
     X_geom = Xin
     if d > 64 and n > 64:
         pca_fit = Xin if n <= 6000 else Xin[rng.choice(n, 6000, replace=False)]
@@ -127,7 +130,9 @@ def run_sr_abgc(
     col_sum_w = np.maximum(np.asarray(W.T.dot(r_vec)).ravel(), 1e-6)
     W_s = W.multiply((1.0 / row_sum_w)[:, None]).tocsr()
 
-    # 4. Bipartite Core-Anchor Diffusion
+    # 4. Bipartite Core-Anchor Diffusion:
+    # Core weights r_vec**1.5 concentrate anchor prototypes on reliable samples, while adaptive damping
+    # alpha_i = 0.95*(1 - r_vec) lets uncertain boundary points diffuse from anchors without drifting cores.
     P = P0.copy()
     alpha_i = np.clip(0.95 * (1.0 - r_vec), 0.04, 0.88)[:, None]
     core_w = (r_vec ** 1.5)[:, None]

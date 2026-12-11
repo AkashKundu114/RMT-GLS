@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Callable, Dict, Tuple
+from typing import Callable
 import numpy as np
 
 
-def make_synth_v3_sparse(seed: int = 301) -> Tuple[np.ndarray, np.ndarray]:
+def make_synth_v3_sparse(seed: int = 301) -> tuple[np.ndarray, np.ndarray]:
     """Ultra-sparse informative features (36 / 1200) across 4 mildly imbalanced clusters."""
     rng = np.random.default_rng(seed)
     counts = [70, 60, 50, 40]
@@ -19,7 +19,7 @@ def make_synth_v3_sparse(seed: int = 301) -> Tuple[np.ndarray, np.ndarray]:
     return X[perm], y[perm]
 
 
-def make_synth_v3_heavytail(seed: int = 302) -> Tuple[np.ndarray, np.ndarray]:
+def make_synth_v3_heavytail(seed: int = 302) -> tuple[np.ndarray, np.ndarray]:
     """Student-t (df=2.0) heavy-tail noise + multiplicative sample-norm distortion U(0.3, 3.0)."""
     rng = np.random.default_rng(seed)
     n_per = 70
@@ -34,7 +34,7 @@ def make_synth_v3_heavytail(seed: int = 302) -> Tuple[np.ndarray, np.ndarray]:
     return X[perm], y[perm]
 
 
-def make_synth_v3_imbalanced(seed: int = 303) -> Tuple[np.ndarray, np.ndarray]:
+def make_synth_v3_imbalanced(seed: int = 303) -> tuple[np.ndarray, np.ndarray]:
     """6:1 imbalanced 5-class omics matrix ([90, 60, 45, 30, 15]) with log-normal skew."""
     rng = np.random.default_rng(seed)
     counts = [90, 60, 45, 30, 15]
@@ -49,7 +49,7 @@ def make_synth_v3_imbalanced(seed: int = 303) -> Tuple[np.ndarray, np.ndarray]:
     return X[perm], y[perm]
 
 
-def make_synth_v3_nonlinear(seed: int = 304) -> Tuple[np.ndarray, np.ndarray]:
+def make_synth_v3_nonlinear(seed: int = 304) -> tuple[np.ndarray, np.ndarray]:
     """Nonlinear trigonometric/radial 3-cluster latent structure + 105 noisy dimensions."""
     rng = np.random.default_rng(seed)
     n = 200
@@ -74,7 +74,7 @@ def make_synth_v3_nonlinear(seed: int = 304) -> Tuple[np.ndarray, np.ndarray]:
     return X[perm], y[perm]
 
 
-V3_SYNTHETIC_GENERATORS: Dict[str, Callable[[], Tuple[np.ndarray, np.ndarray]]] = {
+V3_SYNTHETIC_GENERATORS: dict[str, Callable[[], tuple[np.ndarray, np.ndarray]]] = {
     "synth_v3_sparse": make_synth_v3_sparse,
     "synth_v3_heavytail": make_synth_v3_heavytail,
     "synth_v3_imbalanced": make_synth_v3_imbalanced,

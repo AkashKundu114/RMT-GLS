@@ -14,6 +14,8 @@ from sklearn.preprocessing import normalize
 
 @dataclass
 class KSelectionResult:
+    """Output of SR-K stability-calibrated cluster count estimation."""
+
     best_k: int
     plausible_k_range: list[int]
     scores_table: list[dict[str, float]]
@@ -127,6 +129,8 @@ def estimate_stable_k(
         ba = r["boot_ari"]
         el = float(gains[idx])
         sil_rel = float((r["silhouette"] - sil_min) / sil_span)
+        # Multi-resolution term rewards finer K only when both prediction strength and bootstrap ARI are high,
+        # preventing raw silhouette bias from collapsing multi-cluster structure to K=2.
         res_term = (
             float(np.log2(k_val) / np.log2(max(ks[-1], 3)))
             * float(np.clip((ps - 0.35) / 0.45, 0.0, 1.0))
@@ -143,6 +147,7 @@ def estimate_stable_k(
     best_idx = int(np.argmax([r["sr_k_score"] for r in rows]))
     best_k = int(rows[best_idx]["k"])
 
+    # If fine-grained K >= 6 is strongly stable (PS >= 0.78 and ARI >= 0.78), prefer the top fine resolution
     if valid_high and max(int(v["k"]) for v in valid_high) >= 6:
         vh_fine = [int(v["k"]) for v in valid_high if int(v["k"]) >= 6]
         vh_sorted = sorted(vh_fine, key=lambda kk: [r["sr_k_score"] for r in rows if int(r["k"]) == kk][0], reverse=True)

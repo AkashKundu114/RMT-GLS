@@ -8,6 +8,7 @@ import numpy as np
 from scipy.linalg import eigh
 from scipy.spatial.distance import cdist
 from sklearn.cluster import KMeans
+from sklearn.decomposition import TruncatedSVD
 from sklearn.metrics import silhouette_score
 
 
@@ -55,8 +56,6 @@ def _leading_pcs(X: np.ndarray, r_max: int) -> np.ndarray:
         evals, V = eigh(C, subset_by_index=[lo, p - 1], driver="evr")
         V = V[:, ::-1]
         return Xc @ V
-    from sklearn.decomposition import TruncatedSVD
-
     svd = TruncatedSVD(n_components=rmax, random_state=42)
     return svd.fit_transform(Xc)
 
@@ -101,6 +100,9 @@ def detect_and_deconfound_batch(
     best: tuple[int, int, np.ndarray, float, float, float, float, float] | None = None
     best_score = -1.0
 
+    # Require broad feature participation, orthogonal-subspace MNN mixing + covariance
+    # alignment, and anti-collapse verification so genuine biological subtypes are never
+    # mistaken for technical batches while pervasive batch shifts are harmonized.
     for r_b, B_cand in ((1, 2), (2, 3), (2, 4), (3, 3)):
         if Z.shape[1] < r_b + 3 or n < B_cand * 14:
             continue

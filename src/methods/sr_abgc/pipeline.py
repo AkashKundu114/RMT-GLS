@@ -21,6 +21,8 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 @dataclass
 class SRABGCResult:
+    """Result container for scalable SR-ABGC clustering, sample reliabilities, and feature gates."""
+
     labels: np.ndarray
     k_estimated: int
     sample_reliabilities: np.ndarray
@@ -47,6 +49,7 @@ def run_sr_abgc_pipeline(
     gates = compute_mixed_feature_gates(X_arr)
     X_g = X_arr * gates[None, :]
 
+    # Landmark subsampling bounds consensus construction to O(n_landmarks) on large cohorts
     if n > n_landmarks:
         fit_idx = rng.choice(n, size=n_landmarks, replace=False)
         X_fit = X_g[fit_idx]
@@ -78,7 +81,7 @@ def run_sr_abgc_pipeline(
         km_s = KMeans(n_clusters=k_use, n_init=3, max_iter=60, random_state=seed + 97 + v_i).fit(X_emb[sub])
         partitions.append(km_s.predict(X_emb).astype(np.int64))
 
-    # Concordance weights & sample support reliabilities
+    # Concordance weights (mean pairwise ARI^1.4) down-weight outlier views; sample reliability = weighted consensus agreement
     m_v = len(partitions)
     w_v = np.zeros(m_v, dtype=np.float64)
     for i in range(m_v):
@@ -104,13 +107,7 @@ def run_sr_abgc_pipeline(
     )
 
     if fit_idx is not None:
-        if d > 64 and n_fit > 64:
-            pca = PCA(n_components=min(32, d, n_fit - 1), random_state=seed).fit(X_fit)
-            X_full_emb = pca.transform(X_g)
-            # Recompute centers in X_full_emb if needed, or predict in X_g
-            labels = model.predict(X_g.astype(np.float32))
-        else:
-            labels = model.predict(X_g.astype(np.float32))
+        labels = model.predict(X_g.astype(np.float32))
     else:
         labels = model.labels
 

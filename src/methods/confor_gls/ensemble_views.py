@@ -19,6 +19,8 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 @dataclass
 class BaseViewPartition:
+    """Single base-view partition with in-bag/out-of-bag tracking and co-association matrices."""
+
     y_sub: np.ndarray         # Cluster labels on S_m (len = |S_m|)
     y_full_oob: np.ndarray    # Full n-length partition using OOB nearest-centroid prediction
     S_m: np.ndarray           # Sorted in-bag indices
@@ -34,6 +36,8 @@ class BaseViewPartition:
 
 @dataclass
 class EnsemblePool:
+    """Diversity-pruned ensemble of base partitions, LOO ECI reliability, and pairwise ARI."""
+
     partitions: list[BaseViewPartition]
     eci: list[dict[int, float]]        # E[m][cluster_c]
     tot_MA: np.ndarray                 # Sum_{t} M_t * A_t (n, n)
@@ -42,6 +46,7 @@ class EnsemblePool:
 
 
 def _silhouette_01(Z: np.ndarray, labels: np.ndarray) -> float:
+    """Compute silhouette score rescaled to [0, 1], returning 0.0 for degenerate partitions."""
     uniq = np.unique(labels)
     if uniq.size < 2 or uniq.size >= Z.shape[0]:
         return 0.0
@@ -52,6 +57,7 @@ def _silhouette_01(Z: np.ndarray, labels: np.ndarray) -> float:
 
 
 def _fit_spectral_knn(Z: np.ndarray, k: int, seed: int) -> np.ndarray:
+    """Fit self-tuning k-NN normalized spectral clustering on view coordinates Z."""
     n = Z.shape[0]
     k_eff = min(k, n - 1)
     if k_eff < 2:
@@ -79,6 +85,7 @@ def _fit_spectral_knn(Z: np.ndarray, k: int, seed: int) -> np.ndarray:
 
 
 def _predict_oob(Z: np.ndarray, S_m: np.ndarray, O_m: np.ndarray, y_sub: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Predict out-of-bag cluster labels via nearest in-bag centroid and compute confidence margins."""
     n = Z.shape[0]
     y_full = np.empty(n, dtype=np.int64)
     y_full[S_m] = y_sub
@@ -164,7 +171,7 @@ def build_diverse_ensemble(
         vf = view_families[m % len(view_families)]
         learner = learners[(m // len(view_families)) % len(learners)]
 
-        # 75% 80/20 OOB splits so every sample falls OOB multiple times
+        # 75% of views use 80/20 OOB splits so every sample falls out-of-bag multiple times for LOO instability
         is_sub = m < int(np.floor(0.75 * n_cand))
         if is_sub and n >= 12:
             n_sub = max(6, int(np.ceil(0.80 * n)))
@@ -322,7 +329,7 @@ def build_diverse_ensemble(
         tot_M += p_item.M_sub
         tot_MA += p_item.M_sub * p_item.A_sub
 
-    # LOO ECI (Huang et al. 2018)
+    # LOO ECI (Huang et al. 2018): down-weight clusters whose members scatter widely across other views
     in_bag_mask = np.zeros((M, n), dtype=bool)
     for m_idx, p_item in enumerate(active):
         in_bag_mask[m_idx, p_item.S_m] = True

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any
 import numpy as np
 
 
@@ -13,7 +13,7 @@ def generate_synth_multifactor_batch(
     n_informative: int = 40,
     n_classes: int = 3,
     n_batches: int = 4,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Multi-factor batch dataset (4 batches spanning a 2-factor orthogonal nuisance subspace)."""
     rng = np.random.default_rng(seed)
     counts = np.full(n_classes, n_samples // n_classes)
@@ -57,7 +57,7 @@ def generate_synth_block_batch(
     n_features: int = 300,
     n_informative: int = 40,
     n_classes: int = 3,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Block-structured batch artifacts affecting correlated gene blocks across 3 batches."""
     rng = np.random.default_rng(seed)
     counts = np.full(n_classes, n_samples // n_classes)
@@ -95,7 +95,7 @@ def generate_synth_nonlinear_batch(
     n_features: int = 300,
     n_informative: int = 40,
     n_classes: int = 3,
-) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Nonlinear batch warp combining additive shift, multiplicative scale, and tanh saturation."""
     rng = np.random.default_rng(seed)
     counts = np.full(n_classes, n_samples // n_classes)

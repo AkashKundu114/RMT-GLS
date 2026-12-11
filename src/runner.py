@@ -61,7 +61,9 @@ def run_method(
     standardize: bool = True,
 ) -> MethodResult:
     """Run ``DualLap-EC``, ``ConforGLS``, ``SR-ABGC``, ``MultiView-SVD``, or ``RMT-GLS``."""
+    # Apply unsupervised Stage-P2 standardization on X_raw alone to prevent label leakage
     X_proc = standardize_stage_p2(X_raw) if standardize else np.asarray(X_raw, dtype=np.float64)
+    # Distinguish oracle fixed-K evaluation from automatic unknown-K estimation
     k_regime = "fixed_k" if n_clusters is not None else "unknown_k"
 
     if method == "DualLap-EC":

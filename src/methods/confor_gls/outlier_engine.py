@@ -14,6 +14,8 @@ from .spectral_core import SpectralSummary
 
 @dataclass
 class OutlierDecomposition:
+    """Dual-space multi-geometry outlier scores, conformal p-values, and inlier probabilities."""
+
     anom_score: np.ndarray        # Continuous structural anomaly score (higher = more anomalous)
     s_struct: np.ndarray          # Inlier structural score in [0, 1] (higher = cleaner structural inlier)
     p_conf_inlier: np.ndarray     # Finite-sample conformal inlier p-value in (0, 1]
@@ -111,7 +113,8 @@ def compute_dual_space_outlier_scores(
     anom_score = 0.45 * g_max + 0.35 * g_l2 + 0.20 * g_mean
 
     # 6. Adaptive Robust-Fence Conformal Calibration (Theorem 4):
-    # Exclude only genuine extreme candidates (> median + 2.5 * MAD, capped at max 22% trim)
+    # Exclude extreme candidates (> median + 2.5 * MAD, capped at max 22% trim) from the calibration
+    # set so contaminated upper tails do not inflate the reference distribution and mask true outliers.
     med_a = float(np.median(anom_score))
     mad_a = max(1.4826 * float(np.median(np.abs(anom_score - med_a))), 1e-6)
     in_fence = anom_score <= (med_a + 2.5 * mad_a)
@@ -123,7 +126,7 @@ def compute_dual_space_outlier_scores(
 
     ge_counts = cal_scores.size - np.searchsorted(cal_scores, anom_score, side="left")
     p_base = (1.0 + ge_counts) / float(1 + cal_scores.size)
-    # Preserve exact tie-free upper-tail resolution above cal_scores[-1] while keeping validity >= 1/(1+m_cal)
+    # Exponential upper-tail decay above cal_scores[-1] breaks ties while preserving validity >= 1/(1+m_cal)
     p_tail = (1.0 / float(1 + cal_scores.size)) * np.exp(-0.5 * np.maximum(anom_score - cal_scores[-1], 0.0))
     p_conf = np.where(anom_score > cal_scores[-1], p_tail, p_base)
     p_conf = np.clip(p_conf, 1e-12, 1.0)

@@ -140,6 +140,8 @@ def _compute_dense_consensus(
         T_sample[m_idx] = np.clip((p_item.A_sub[ri, ci].astype(np.float64) - gam) / np.maximum(kap, 1e-4), -0.25, 1.25)
         M_sample[m_idx] = p_item.M_sub[ri, ci].astype(np.float64)
 
+    # Correlated-GLS weights downweight redundant/correlated views to avoid double-counting,
+    # while the 0.30-power inverse cluster-size factor protects minority classes.
     w_gls, gls_mode = solve_gls_weights(
         T_sample, M_sample, use_gls=use_gls, fast_gls_gate=fast_gls_gate, b_m=b_m, k_regime=k_regime
     )
@@ -360,6 +362,8 @@ def run_dmsc_gls(
     else:
         X_work, batch_detected, batch_info = X_arr, False, {"batch_detected": False}
 
+    # Regime routing: use exact O(n^2) dense consensus for n <= 1,500 and
+    # O(n * m) anchor-bipartite approximation for n > 1,500 to avoid quadratic scaling.
     anchor_mode = bool(use_anchor and n > anchor_threshold)
     path_fn = _run_anchor_path if anchor_mode else _run_dense_path
     labels, k_hat, r_null, H_out, w_gls, gls_mode, w_feat, out, p_switch, margin_oob, M, m_anc = path_fn(

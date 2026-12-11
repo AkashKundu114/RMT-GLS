@@ -16,7 +16,25 @@ SYNTHETIC_DIR = DATA_DIR / "synthetic"
 MANIFEST_PATH = DATA_DIR / "manifest.json"
 
 
+_SYNTHETIC_REGISTRY: dict[str, tuple[str, str, str, str]] = {
+    "synth_sparse_highdim": ("v1_synth", "v1_synthetic.py", "generate_synth_sparse_highdim", "synthetic_v1"),
+    "synth_batch_shift": ("v1_synth", "v1_synthetic.py", "generate_synth_batch_shift", "synthetic_v1"),
+    "synth_hetero_reliability": ("v1_synth", "v1_synthetic.py", "generate_synth_hetero_reliability", "synthetic_v1"),
+    "synth_highdim_tnoise": ("v2_synth", "v2_synthetic.py", "generate_synth_highdim_tnoise", "synthetic_v2"),
+    "synth_imbalanced_omics": ("v2_synth", "v2_synthetic.py", "generate_synth_imbalanced_omics", "synthetic_v2"),
+    "synth_nonlinear_manifold": ("v2_synth", "v2_synthetic.py", "generate_synth_nonlinear_manifold", "synthetic_v2"),
+    "synth_multifactor_batch": ("v2_batch_synth", "v2_batch_synthetic.py", "generate_synth_multifactor_batch", "synthetic_v2_batch"),
+    "synth_block_batch": ("v2_batch_synth", "v2_batch_synthetic.py", "generate_synth_block_batch", "synthetic_v2_batch"),
+    "synth_nonlinear_batch": ("v2_batch_synth", "v2_batch_synthetic.py", "generate_synth_nonlinear_batch", "synthetic_v2_batch"),
+    "synth_v3_sparse": ("v3_synth", "v3_synthetic.py", "make_synth_v3_sparse", "synthetic_v3"),
+    "synth_v3_heavytail": ("v3_synth", "v3_synthetic.py", "make_synth_v3_heavytail", "synthetic_v3"),
+    "synth_v3_imbalanced": ("v3_synth", "v3_synthetic.py", "make_synth_v3_imbalanced", "synthetic_v3"),
+    "synth_v3_nonlinear": ("v3_synth", "v3_synthetic.py", "make_synth_v3_nonlinear", "synthetic_v3"),
+}
+
+
 def _load_module(name: str, path: Path) -> Any:
+    """Load a Python module dynamically from ``path``."""
     spec = importlib.util.spec_from_file_location(name, str(path))
     if spec is None or spec.loader is None:
         raise ImportError(f"Cannot load module {name} from {path}")
@@ -28,22 +46,7 @@ def _load_module(name: str, path: Path) -> Any:
 def list_datasets() -> dict[str, list[str]]:
     """List all available real cohorts and synthetic generators."""
     cohorts = sorted(p.name for p in COHORTS_DIR.iterdir() if p.is_dir()) if COHORTS_DIR.is_dir() else []
-    synthetic = [
-        "synth_sparse_highdim",
-        "synth_batch_shift",
-        "synth_hetero_reliability",
-        "synth_highdim_tnoise",
-        "synth_imbalanced_omics",
-        "synth_nonlinear_manifold",
-        "synth_multifactor_batch",
-        "synth_block_batch",
-        "synth_nonlinear_batch",
-        "synth_v3_sparse",
-        "synth_v3_heavytail",
-        "synth_v3_imbalanced",
-        "synth_v3_nonlinear",
-    ]
-    return {"cohorts": cohorts, "synthetic": synthetic}
+    return {"cohorts": cohorts, "synthetic": list(_SYNTHETIC_REGISTRY.keys())}
 
 
 def get_manifest() -> dict[str, Any]:
@@ -62,49 +65,20 @@ def load_dataset(dataset_id: str) -> tuple[np.ndarray, np.ndarray, dict[str, Any
         meta = json.loads((cdir / "metadata.json").read_text(encoding="utf-8"))
         return X, y, meta
 
-    synth_v1 = {
-        "synth_sparse_highdim": "generate_synth_sparse_highdim",
-        "synth_batch_shift": "generate_synth_batch_shift",
-        "synth_hetero_reliability": "generate_synth_hetero_reliability",
-    }
-    if dataset_id in synth_v1:
-        mod = _load_module("v1_synth", SYNTHETIC_DIR / "v1_synthetic.py")
-        res = getattr(mod, synth_v1[dataset_id])()
-        X, y = np.asarray(res[0], dtype=np.float64), np.asarray(res[1], dtype=np.int64)
-        return X, y, {"dataset_id": dataset_id, "n_samples": int(X.shape[0]), "n_features": int(X.shape[1]), "k_true": int(len(np.unique(y))), "source": "synthetic_v1"}
-
-    synth_v2 = {
-        "synth_highdim_tnoise": "generate_synth_highdim_tnoise",
-        "synth_imbalanced_omics": "generate_synth_imbalanced_omics",
-        "synth_nonlinear_manifold": "generate_synth_nonlinear_manifold",
-    }
-    if dataset_id in synth_v2:
-        mod = _load_module("v2_synth", SYNTHETIC_DIR / "v2_synthetic.py")
-        res = getattr(mod, synth_v2[dataset_id])()
-        X, y = np.asarray(res[0], dtype=np.float64), np.asarray(res[1], dtype=np.int64)
-        return X, y, {"dataset_id": dataset_id, "n_samples": int(X.shape[0]), "n_features": int(X.shape[1]), "k_true": int(len(np.unique(y))), "source": "synthetic_v2"}
-
-    synth_v2_batch = {
-        "synth_multifactor_batch": "generate_synth_multifactor_batch",
-        "synth_block_batch": "generate_synth_block_batch",
-        "synth_nonlinear_batch": "generate_synth_nonlinear_batch",
-    }
-    if dataset_id in synth_v2_batch:
-        mod = _load_module("v2_batch_synth", SYNTHETIC_DIR / "v2_batch_synthetic.py")
-        res = getattr(mod, synth_v2_batch[dataset_id])()
-        X, y = np.asarray(res[0], dtype=np.float64), np.asarray(res[1], dtype=np.int64)
-        return X, y, {"dataset_id": dataset_id, "n_samples": int(X.shape[0]), "n_features": int(X.shape[1]), "k_true": int(len(np.unique(y))), "source": "synthetic_v2_batch"}
-
-    synth_v3 = {
-        "synth_v3_sparse": "make_synth_v3_sparse",
-        "synth_v3_heavytail": "make_synth_v3_heavytail",
-        "synth_v3_imbalanced": "make_synth_v3_imbalanced",
-        "synth_v3_nonlinear": "make_synth_v3_nonlinear",
-    }
-    if dataset_id in synth_v3:
-        mod = _load_module("v3_synth", SYNTHETIC_DIR / "v3_synthetic.py")
-        X, y = getattr(mod, synth_v3[dataset_id])()
-        X_arr, y_arr = np.asarray(X, dtype=np.float64), np.asarray(y, dtype=np.int64)
-        return X_arr, y_arr, {"dataset_id": dataset_id, "n_samples": int(X_arr.shape[0]), "n_features": int(X_arr.shape[1]), "k_true": int(len(np.unique(y_arr))), "source": "synthetic_v3"}
+    if dataset_id in _SYNTHETIC_REGISTRY:
+        mod_alias, filename, func_name, source_tag = _SYNTHETIC_REGISTRY[dataset_id]
+        mod = _load_module(mod_alias, SYNTHETIC_DIR / filename)
+        res = getattr(mod, func_name)()
+        # v1/v2 generators return (X, y, meta), while v3 generators return (X, y)
+        X = np.asarray(res[0], dtype=np.float64)
+        y = np.asarray(res[1], dtype=np.int64)
+        meta = {
+            "dataset_id": dataset_id,
+            "n_samples": int(X.shape[0]),
+            "n_features": int(X.shape[1]),
+            "k_true": int(len(np.unique(y))),
+            "source": source_tag,
+        }
+        return X, y, meta
 
     raise KeyError(f"Unknown dataset_id {dataset_id!r}. Run list_datasets() to inspect available datasets.")

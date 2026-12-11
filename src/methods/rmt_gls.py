@@ -130,7 +130,9 @@ def _build_large_n_views(
         gmm.fit(Z_fit[inlier_pool])
         partitions.append(gmm.predict(Z_fit).astype(np.int64))
 
-    # PRISM-NACC IRLS multi-view bipartite anchor SVD view (Quantile-Normal + RMT + Cosine)
+    # IRLS multi-view bipartite anchor SVD (Quantile-Normal + RMT + Cosine):
+    # iteratively downweights noisy/heavy-tailed views and captures nonlinear
+    # manifold structure in O(N) without materializing an N x N matrix.
     q_cols = np.arange(min(p, 64))
     V3_q = QuantileTransformer(
         n_quantiles=min(n_fit, 150), output_distribution="normal", random_state=seed
@@ -272,6 +274,9 @@ def run_rmt_gls(
     X_arr = np.asarray(X_proc, dtype=np.float64)
     n, _ = X_arr.shape
 
+    # Regime routing: N <= 1,500 uses exact O(N^2) dense RMT-spectral + Correlated-GLS
+    # for high-D / small-N accuracy; N > 1,500 switches to O(N) SR-ABGC bipartite
+    # anchor diffusion (with 25k-landmark streaming above 25k) to avoid O(N^2) cost.
     if n > large_n_threshold:
         return _run_large_n_bipartite_path(X_arr, k_regime=k_regime, k_target=k_target, seed=seed)
 

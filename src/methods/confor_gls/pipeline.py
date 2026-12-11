@@ -1,4 +1,4 @@
-"""Frozen final CERTIS-Q pipeline (Correlated-GLS BLUE + Soft Outlier Trimming + Conformal Q/ECOD/Isolation/LOF)."""
+"""ConforGLS pipeline: RMT-shrunk Correlated-GLS BLUE, soft outlier trimming, and conformal Q/ECOD/Isolation/LOF calibration."""
 
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ KRegime = Literal["fixed_k", "unknown_k"]
 
 @dataclass
 class ConforGLSResult:
+    """Result container for ConforGLS clustering, conformal p-values, and reliability tiers."""
+
     labels: np.ndarray
     k_estimated: int
     anom_score: np.ndarray
@@ -81,7 +83,8 @@ def run_confor_gls(
         T_sample[m_idx] = np.clip((p_item.A_sub[ri, ci].astype(np.float64) - gam) / np.maximum(kap, 1e-4), -0.25, 1.25)
         M_sample[m_idx] = p_item.M_sub[ri, ci].astype(np.float64)
 
-    # Shrinkage-regularized Correlated-View GLS (Theorem 1 Part 3)
+    # Shrinkage-regularized Correlated-View GLS (Theorem 1 Part 3):
+    # 35% diagonal shrinkage stabilizes small-sample error covariance; ESS penalty prevents single-view collapse
     if M >= 3:
         tot_T = np.sum(T_sample * M_sample, axis=0)
         tot_C = np.sum(M_sample, axis=0)
@@ -114,6 +117,7 @@ def run_confor_gls(
     for m_idx, p_item in enumerate(pool.partitions):
         A_m = p_item.A_sub.astype(np.float64, copy=False)
         M_m = p_item.M_sub.astype(np.float64, copy=False)
+        # Debias observed co-association by removing random label-collision baseline gamma = (1 - kappa) * b_m
         kappa = np.outer(rho_mat[m_idx], rho_mat[m_idx])
         gamma = (1.0 - kappa) * b_m[m_idx]
         T_deb = np.clip((A_m - gamma) / np.maximum(kappa, 1e-4), -0.25, 1.25)
@@ -139,6 +143,7 @@ def run_confor_gls(
         diffuse_steps=2, size_balanced_contrast=True, pool=pool, w_part=w_gls,
     )
 
+    # Combine conformal structural inlier score with OOB switching stability for CORE/HALO/OUTLIER tiers
     s_stab_comp = np.clip(0.55 * out.s_struct + 0.25 * (1.0 - p_switch) + 0.20 * margin_oob, 0.0, 1.0)
     s_scores = np.clip(0.88 * out.s_struct + 0.12 * (1.0 - p_switch), 0.0, 0.999)
     return ConforGLSResult(

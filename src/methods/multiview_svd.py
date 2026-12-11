@@ -1,6 +1,6 @@
-"""PRISM-NACC: Perturbation-Resistant Integrated Subspace & Multi-Manifold NACC Algorithm.
+"""MultiView-SVD: Perturbation-Resistant Integrated Subspace & Multi-Manifold SVD Consensus.
 
-Solves three structural gaps identified across 60 external datasets:
+Design overview:
 1. High-D p >> n & heavy-tail distortion: Huberized 1D Multimodal R^2 + 2-Stage Neighbor
    Laplacian screening suppresses isotropic/Student-t noise without pruning mixed/low-D factors.
 2. Single-paradigm blind spots: Fuses 8 diverse partitions across Euclidean, Bimodal-Screened,
@@ -43,10 +43,11 @@ class FittedMultiViewSVDModel:
     def predict(self, X_eval: np.ndarray, seed: int = 42) -> dict[str, Any]:
         """Return fitted labels when evaluating on the exact dev pool, or project inductively."""
         Xe = normalize(X_eval, norm="l2").astype(np.float32) if self.use_cosine else X_eval.astype(np.float32, copy=False)
+        # Return exact transductive dev labels without re-quantizing through centroids.
         if len(Xe) == len(self.train_labels) and len(Xe) == self.n_dev_rows:
             return {"labels": self.train_labels.copy(), "centers": self.cluster_centers.copy()}
 
-        # Inductive batched nearest-centroid assignment for large-N or held-out cohorts
+        # Inductive batched nearest-centroid assignment for large-N or held-out cohorts.
         n = len(Xe)
         out = np.empty(n, dtype=np.int64)
         bs = 32768
@@ -61,7 +62,7 @@ def _compute_geometry_views(X_fit: np.ndarray, use_cosine: bool, seed: int = 42)
     n, d = X_fit.shape
     V1 = normalize(X_fit, norm="l2").astype(np.float32) if use_cosine else X_fit.astype(np.float32)
 
-    # Huberized standardization guards 1D split and Laplacian scores against heavy-tailed outliers
+    # Huberized standardization guards 1D split and Laplacian scores against heavy-tailed outliers.
     Xh = StandardScaler().fit_transform(np.clip(X_fit, -3.5, 3.5)).astype(np.float64)
     best_r2 = np.zeros(d, dtype=np.float64)
     min_cnt = max(3, int(0.03 * n))
@@ -77,6 +78,7 @@ def _compute_geometry_views(X_fit: np.ndarray, use_cosine: bool, seed: int = 42)
         best_r2 = np.maximum(best_r2, np.where(valid, between / tot, 0.0))
 
     if d > 48:
+        # High-D 2-stage screening: combine 1D split R^2 with local k-NN smoothness in top-R^2 PCA space.
         top25 = np.argsort(best_r2)[::-1][: max(12, int(0.25 * d))]
         z_p = PCA(n_components=min(24, len(top25), max(2, n - 1)), random_state=seed).fit_transform(Xh[:, top25])
         _, idxs = NearestNeighbors(n_neighbors=min(12, max(2, n - 1))).fit(z_p).kneighbors(z_p)
@@ -95,12 +97,14 @@ def _compute_geometry_views(X_fit: np.ndarray, use_cosine: bool, seed: int = 42)
         V2_r2 = Xh[:, idx_r2].astype(np.float32)
         V2_lap = Xh[:, idx_lap].astype(np.float32)
     else:
+        # Low-D regime: soft-weight rather than hard-prune so mixed factors stay intact.
         sig_score = np.clip((best_r2 - 0.50) / 0.40, 0.0, 1.0)
         w_soft = 0.5 + 0.5 * sig_score
         V2_r2 = (Xh * np.sqrt(w_soft)[None, :]).astype(np.float32)
         V2_lap = Xh.astype(np.float32)
 
     if d > 600:
+        # Cap QuantileTransformer columns in very high-D to bound runtime and memory.
         x_var = np.var(Xh, axis=0)
         q_cols = np.argsort(0.5 * best_r2 + 0.5 * x_var / (np.max(x_var) + 1e-8))[::-1][:500]
     else:
@@ -111,6 +115,7 @@ def _compute_geometry_views(X_fit: np.ndarray, use_cosine: bool, seed: int = 42)
 
     V4_pca = V1 if d <= 32 else PCA(n_components=min(32, d, max(2, n - 1)), random_state=seed).fit_transform(V1).astype(np.float32)
     if use_cosine:
+        # Re-normalize PCA coordinates onto the unit sphere to preserve angular geometry.
         V4_pca = normalize(V4_pca, norm="l2").astype(np.float32)
 
     return {
@@ -136,6 +141,7 @@ def _bipartite_svd_embedding(
     m = min(n_anchors, max(24, n // 2), n)
     rng = np.random.default_rng(seed)
 
+    # Concatenate L2-normalized leading slices across views so anchor selection is scale-balanced.
     joint = normalize(np.hstack([v[:, : min(24, v.shape[1])] for v in views_list]), norm="l2").astype(np.float32)
     if n <= m:
         anch_labels = np.arange(n)
@@ -167,6 +173,7 @@ def _bipartite_svd_embedding(
         Zv[rows, idx_k.reshape(-1)] = w_k.reshape(-1).astype(np.float32)
         Z_list.append(Zv)
 
+    # IRLS view-fusion: upweight views whose bipartite anchor graph agrees with consensus S.
     w = np.full(V, 1.0 / float(V), dtype=np.float64)
     S = np.zeros((n, m), dtype=np.float32)
     for _ in range(12):
@@ -184,6 +191,7 @@ def _bipartite_svd_embedding(
     for vi in range(V):
         S += float(w[vi]) * Z_list[vi]
 
+    # Column-normalized bipartite SVD yields normalized Laplacian eigenvectors in O(N * m^2).
     da = np.maximum(np.sum(S, axis=0), 1e-8)
     S_norm = S * (1.0 / np.sqrt(da))[None, :]
     n_sv = min(m - 1, max_sv)
@@ -253,9 +261,11 @@ def _fuse_for_k(
         for p in parts
     ], dtype=np.float64)
 
+    # Weight partitions jointly by cross-paradigm LOO-ARI concordance and internal Silhouette.
     w = np.power(np.maximum(0.05, loo + 0.15), 2.0) * np.exp(np.clip(sils, -0.5, 1.0))
     w /= np.sum(w)
 
+    # O(N * M * K) weighted spectral consensus without materializing an N x N co-association matrix.
     blocks = []
     for p, wi in zip(parts, w):
         u = np.unique(p)
@@ -290,10 +300,11 @@ def fit_multiview_svd(
     seed: int = 42,
 ) -> FittedMultiViewSVDModel:
     """Strictly unsupervised fit for MultiView-SVD across all feature scales and regimes."""
-    del X_val, continuous_indices, categorical_groups  # PRISM handles mixed scales natively without labels
+    del X_val, continuous_indices, categorical_groups  # MultiView-SVD handles mixed scales natively without labels.
     rng = np.random.default_rng(seed)
     n_dev = len(X_dev)
     fit_cap = 2000
+    # Subsample large dev pools to bound O(N^2) spectral/Ward cost; remaining rows project via centroids.
     sub_idx = np.arange(n_dev) if n_dev <= fit_cap else np.sort(rng.choice(n_dev, size=fit_cap, replace=False))
     X_fit = X_dev[sub_idx]
 
@@ -313,6 +324,7 @@ def fit_multiview_svd(
         chosen_k = int(fixed_k)
         lbl_fit, _, _ = _fuse_for_k(views, U_spec, E_v1, E_v2, chosen_k, seed=seed)
     else:
+        # Bipartite Laplacian eigenvalues lambda_i = 1 - sigma_i^2 for eigengap K-selection.
         lams = 1.0 - np.square(sigmas)
         gaps = np.diff(lams)
         k_lo, k_hi = int(k_range[0]), min(int(k_range[1]), max(int(k_range[0]), len(X_fit) // 10))
@@ -336,6 +348,7 @@ def fit_multiview_svd(
         for i, (k, ag_k, sil_k, eg_k, lbl_k) in enumerate(cand_rows):
             sc = 0.40 * sil_n[i] + 0.35 * agr_n[i] + 0.25 * eg_n[i]
             if k == 2 and k_hi >= 4:
+                # Mild penalty guards against trivial binary collapse when higher K are viable.
                 sc -= 0.03
             scores_table.append({"k": float(k), "sil": float(sil_k), "agree": float(ag_k), "eigengap": float(eg_k), "prism_score": float(sc)})
             if sc > best_sc:

@@ -1,4 +1,4 @@
-"""Implementation of the 4 competing NACC NEXT architectures (Candidates A, B, C, D)."""
+"""ConforGLS consensus solvers and ablation architectures (Candidates A, B, C, D)."""
 
 from __future__ import annotations
 
@@ -28,6 +28,8 @@ CandidateID = Literal["cand_a_prism", "cand_b_cleardc", "cand_c_modrift", "cand_
 
 @dataclass
 class NextResult:
+    """Output container for ConforGLS consensus solver variants."""
+
     labels: np.ndarray
     k_estimated: int
     anom_score: np.ndarray        # Continuous structural anomaly score (higher = more anomalous)
@@ -66,6 +68,7 @@ def _compute_oob_switching(pool: EnsemblePool, spec: SpectralSummary) -> tuple[n
         # In-bag local agreement q_loc
         in_mask = np.zeros(n, dtype=bool)
         in_mask[p_item.S_m] = True
+        # Random label collision baseline b_m = sum_c p_{m,c}^2; debiasing removes (1 - kappa) * b_m
         _, cnts = np.unique(p_item.y_sub, return_counts=True)
         uniq_c = np.unique(p_item.y_sub)
         singleton_c = set(int(c) for c, cnt in zip(uniq_c, cnts) if cnt < 2)
@@ -81,7 +84,7 @@ def _compute_oob_switching(pool: EnsemblePool, spec: SpectralSummary) -> tuple[n
             else:
                 q_loc_mat[m_idx, i] = 0.50
 
-        # OOB co-association switching
+        # OOB co-association switching measures how often OOB assignments flip relative to LOO consensus
         if p_item.O_m.size > 0:
             A_full_m = (p_item.y_full_oob[:, None] == p_item.y_full_oob[None, :]).astype(np.float64)
             for idx_pos, i in enumerate(p_item.O_m):
@@ -118,6 +121,7 @@ def _compute_rho_and_baselines(
     E_mat = np.ones((M, n), dtype=np.float64)
 
     for m_idx, p_item in enumerate(pool.partitions):
+        # Random label collision baseline b_m = sum_c p_{m,c}^2; debiasing removes (1 - kappa) * b_m
         _, cnts = np.unique(p_item.y_sub, return_counts=True)
         probs = cnts / float(max(1, p_item.S_m.size))
         b_m[m_idx] = float(np.sum(probs**2))
@@ -360,6 +364,7 @@ def _finalize_tiers(s_scores: np.ndarray, out: OutlierDecomposition) -> np.ndarr
 def _solve_cand_a_prism(
     spec: SpectralSummary, out: OutlierDecomposition, k_regime: KRegime, k_target: int | None, seed: int
 ) -> NextResult:
+    """Solve consensus via Candidate A (PRISM): diagonal K-ary BLUE debiasing without whitened views."""
     pool = build_diverse_ensemble(spec, k_regime=k_regime, k_target=k_target, seed=seed, include_whitened_views=False)
     q_loc_mat, p_switch, margin_oob, _ = _compute_oob_switching(pool, spec)
     rho_mat, b_m, E_mat = _compute_rho_and_baselines(pool, q_loc_mat, out)
@@ -376,6 +381,7 @@ def _solve_cand_a_prism(
     for m_idx, p_item in enumerate(pool.partitions):
         A_m = p_item.A_sub.astype(np.float64, copy=False)
         M_m = p_item.M_sub.astype(np.float64, copy=False)
+        # GLS debiasing: invert A_m = kappa * T + (1 - kappa) * b_m to recover unbiased co-membership
         kappa = np.outer(rho_mat[m_idx], rho_mat[m_idx])
         gamma = (1.0 - kappa) * b_m[m_idx]
         T_deb = np.clip((A_m - gamma) / np.maximum(kappa, 1e-4), -0.25, 1.25)
@@ -407,6 +413,7 @@ def _solve_cand_a_prism(
 def _solve_cand_b_cleardc(
     spec: SpectralSummary, out: OutlierDecomposition, k_regime: KRegime, k_target: int | None, seed: int
 ) -> NextResult:
+    """Solve consensus via Candidate B (CLEAR-DC): correlated-view GLS + anisotropic diffusion."""
     pool = build_diverse_ensemble(spec, k_regime=k_regime, k_target=k_target, seed=seed, include_whitened_views=True)
     q_loc_mat, p_switch, margin_oob, _ = _compute_oob_switching(pool, spec)
     rho_mat, b_m, E_mat = _compute_rho_and_baselines(pool, q_loc_mat, out)
@@ -473,6 +480,7 @@ def _solve_cand_b_cleardc(
     for m_idx, p_item in enumerate(pool.partitions):
         A_m = p_item.A_sub.astype(np.float64, copy=False)
         M_m = p_item.M_sub.astype(np.float64, copy=False)
+        # GLS debiasing: invert A_m = kappa * T + (1 - kappa) * b_m to recover unbiased co-membership
         kappa = np.outer(rho_mat[m_idx], rho_mat[m_idx])
         gamma = (1.0 - kappa) * b_m[m_idx]
         T_deb = np.clip((A_m - gamma) / np.maximum(kappa, 1e-4), -0.25, 1.25)
@@ -509,6 +517,7 @@ def _solve_cand_b_cleardc(
 def _solve_cand_c_modrift(
     spec: SpectralSummary, out: OutlierDecomposition, k_regime: KRegime, k_target: int | None, seed: int
 ) -> NextResult:
+    """Solve consensus via Candidate C (MOD-RIFT): outlier-trimmed base views + size-balanced consensus."""
     # Soft-trim extreme anomaly candidates when fitting K-Means centroids in base ensemble
     trim_weights = np.clip(out.s_struct, 0.05, 1.0)
     pool = build_diverse_ensemble(
@@ -526,6 +535,7 @@ def _solve_cand_c_modrift(
     for m_idx, p_item in enumerate(pool.partitions):
         A_m = p_item.A_sub.astype(np.float64, copy=False)
         M_m = p_item.M_sub.astype(np.float64, copy=False)
+        # GLS debiasing: invert A_m = kappa * T + (1 - kappa) * b_m to recover unbiased co-membership
         kappa = np.outer(rho_mat[m_idx], rho_mat[m_idx])
         gamma = (1.0 - kappa) * b_m[m_idx]
         T_deb = np.clip((A_m - gamma) / np.maximum(kappa, 1e-4), -0.25, 1.25)
@@ -568,6 +578,7 @@ def _solve_cand_c_modrift(
 def _solve_cand_d_joltmix(
     spec: SpectralSummary, out: OutlierDecomposition, k_regime: KRegime, k_target: int | None, seed: int
 ) -> NextResult:
+    """Solve consensus via Candidate D (JOLT-MIX): joint latent-truth + outlier EM with ICL selection."""
     pool = build_diverse_ensemble(spec, k_regime=k_regime, k_target=k_target, seed=seed, include_whitened_views=True)
     _, p_switch, margin_oob, _ = _compute_oob_switching(pool, spec)
     M = len(pool.partitions)
@@ -705,7 +716,7 @@ def run_candidate(
     k_target: int | None = None,
     seed: int = 42,
 ) -> NextResult:
-    """Unified zero-leakage entrypoint for all 4 competing NACC NEXT candidates."""
+    """Unified zero-leakage entrypoint for ConforGLS consensus candidate architectures."""
     t0 = time.perf_counter()
     spec = compute_spectral_and_divi_summary(X_proc)
     out = compute_dual_space_outlier_scores(spec, seed=seed)

@@ -11,7 +11,6 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 from sklearn.mixture import GaussianMixture
 
-from .dual_lap_ec import compute_dual_feature_weights
 from .dmsc_fast import (
     _silhouette_01_fast,
     _wanmi_fast,
@@ -745,6 +744,8 @@ def anchor_gls_and_extract(
         T_sample[m_idx] = np.clip((p_item.A_sub[ri, ai].astype(np.float64) - gam) / np.maximum(kap, 1e-4), -0.25, 1.25)
         M_sample[m_idx] = p_item.M_sub[ri, ai].astype(np.float64)
 
+    # Correlated-GLS weights downweight redundant/correlated views, while the 0.30-power
+    # inverse cluster-size factor protects minority classes in the bipartite consensus.
     w_gls, gls_mode = solve_gls_weights(
         T_sample, M_sample, use_gls=use_gls, fast_gls_gate=fast_gls_gate, b_m=b_m, k_regime=k_regime
     )

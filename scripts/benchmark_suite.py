@@ -89,6 +89,7 @@ def run_benchmark(
     if out_path is not None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         if resume and out_path.exists():
+            # Skip only datasets that already completed all 5 methods in the existing CSV
             existing = pd.read_csv(out_path)
             rows = existing.to_dict(orient="records")
             counts = existing.groupby("dataset")["method"].nunique()
@@ -102,6 +103,7 @@ def run_benchmark(
         n_samples = X.shape[0]
         k_arg: int | None = int(meta["k_true"]) if regime == "fixed_k" else None
         for method in METHODS:
+            # Guard against O(N^2) memory/runtime blowup on large cohorts for dense affinity methods
             if method in DENSE_O_N2_METHODS and n_samples > max_n_dense:
                 rows.append(
                     {

@@ -81,6 +81,7 @@ def test_all_methods_on_heavytail(method: MethodName) -> None:
     X, y, meta = load_dataset("synth_v3_heavytail")
 
     res_fixed = run_method(method, X, n_clusters=meta["k_true"], seed=42)
+    # Spectral/consensus methods honor fixed_k and are expected to exceed ARI 0.5 on heavy-tail
     if method in SPECTRAL_METHODS:
         _assert_valid_result(res_fixed, X.shape[0], meta["k_true"])
         assert adjusted_rand_score(y, res_fixed.labels) > 0.5
@@ -126,6 +127,7 @@ def test_sr_abgc_and_rmt_gls_large_n_scaling() -> None:
         assert res.runtime_sec < 15.0
         assert adjusted_rand_score(y, res.labels) > 0.90
         if method == "RMT-GLS":
+            # Large-N datasets (N=20,000) must route through the O(N) bipartite anchor path
             assert res.extra["regime_path"] == "bipartite_anchor_O(N)"
 
 
