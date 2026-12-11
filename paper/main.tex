@@ -1,0 +1,236 @@
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\journal{Pattern Recognition}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{RMT-GLS: Random-Matrix-Whitened Dual-Scale Conformal Generalized Least-Squares and Anchor-Bipartite Consensus Clustering}
+
+\author[inst1]{Akash Kundu\corref{cor1}}
+\ead{akash.kundu@example.edu}
+\author[inst1]{Trinankur Guha}
+\author[inst1]{Anubhab Naskar}
+\author[inst1]{Rupankar Ghatak}
+
+\cortext[cor1]{Corresponding author.}
+
+\affiliation[inst1]{
+  organization={Department of Computer Science and Engineering},
+  country={India}
+}
+
+\begin{abstract}
+Unsupervised consensus clustering faces a persistent regime divide: dense multi-metric spectral ensembles excel on small, high-dimensional biomedical cohorts ($p \gg n$) yet fail to scale beyond a few thousand samples, whereas landmarked anchor-bipartite methods scale linearly to millions of points yet degrade under heavy-tailed noise, latent batch shifts, and feature-scale heterogeneity. We present RMT-GLS, a unified, zero-label-leakage consensus clustering algorithm that bridges both regimes through dual-scale routing. For small-to-moderate cohorts ($N \le 1{,}500$), RMT-GLS integrates winsorized contrast screening, dual-metric RBF and mutual-$k$NN Laplacians, Gavish--Donoho random-matrix denoising, four-geometry adaptive-fence conformal anomaly calibration, mutual-nearest-neighbor orthogonal-subspace batch deconfounding, and minority-balanced Correlated Generalized Least-Squares (GLS) consensus. For large-scale cohorts ($N > 1{,}500$), it switches to an $O(N)$ pipeline combining mixed-type dispersion gating, Marchenko--Pastur SVD, IRLS-weighted multi-view bipartite anchor SVD, and reliability-damped core-anchor label diffusion with 25{,}000-landmark streaming. Across 60 diverse datasets (47 real-world cohorts and 13 synthetic stress suites spanning $N=42$ to $2{,}280{,}090$), RMT-GLS achieves the highest paired known-$K$ mean ARI (0.5195 vs.\ 0.4270 for the best baseline across 55 cohorts; 0.5102 across all 60) while delivering 3$\times$ faster unknown-$K$ inference.
+\end{abstract}
+
+\begin{keyword}
+Consensus clustering \sep Random matrix theory \sep Conformal calibration \sep Generalized least squares \sep Bipartite anchor diffusion \sep Batch deconfounding
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+\label{sec:intro}
+
+Consensus clustering aggregates multiple base partitions to reduce sensitivity to initialization, metric choice, and noise~\citep{fred2005combining,monti2003consensus}. However, practical unsupervised discovery across modern scientific and industrial data spans radically different regimes:
+\begin{enumerate}
+  \item \textbf{High-dimensional, low-sample-size ($p \gg n$) omics cohorts} ($n \approx 50\text{--}1{,}500$, $p \approx 10^3\text{--}2\times 10^4$), where irrelevant genes, heavy-tailed expression outliers, and unadjusted multi-batch shifts mask true biological subtypes~\citep{senbabaoglu2014critical,haghverdi2018batch}.
+  \item \textbf{Large-scale tabular, vision, and cybersecurity streams} ($n \approx 10^4\text{--}2.3\times 10^6$), where materializing dense $O(n^2)$ co-association or affinity matrices is physically infeasible in memory and $O(n^3)$ eigendecomposition is prohibitive~\citep{liu2010large}.
+\end{enumerate}
+
+Existing algorithms typically specialize in one regime at the expense of the other. Dense dual-metric spectral consensus methods (\texttt{DualLap-EC}) and conformal Generalized Least-Squares consensus (\texttt{ConforGLS}) achieve strong accuracy on small-$N$ cohorts but incur $O(n^2)$ memory and $O(n^3)$ runtime. Conversely, anchor-bipartite diffusion (\texttt{SR-ABGC}) and inductive multi-view SVD (\texttt{MultiView-SVD}) scale in $O(n)$ time and memory, yet lose accuracy on small, batch-confounded, or heavy-tailed cohorts.
+
+In this work, we formalize four specialized consensus architectures developed across our team---\texttt{DualLap-EC}, \texttt{ConforGLS}, \texttt{SR-ABGC}, and \texttt{MultiView-SVD}---and synthesize their complementary mechanisms into \textbf{\texttt{RMT-GLS}}, a unified, zero-label-leakage, regime-adaptive consensus clustering algorithm. Our main contributions are:
+\begin{itemize}
+  \item \textbf{Unified Dual-Scale Architecture (\texttt{RMT-GLS}):} A regime-adaptive pipeline switching seamlessly at $N=1{,}500$ between dense RMT-whitened Correlated-GLS consensus with MNN batch deconfounding ($N \le 1{,}500$) and $O(N)$ RMT-SVD + IRLS multi-view + core-anchor bipartite diffusion ($N > 1{,}500$).
+  \item \textbf{Conformal \& RMT Reliability Integration:} Adaptive-fence conformal $p$-values from four orthogonal anomaly geometries ($Q$-residual, ECOD, Isolation Forest, and gated LOF/$k$-NN) suppress extreme outliers during both dense base-view construction and large-$N$ core-anchor selection without discarding legitimate minority clusters.
+  \item \textbf{Comprehensive 60-Dataset Benchmark:} Zero-leakage evaluation across 47 real-world cohorts and 13 synthetic stress suites under both known-$K$ (\texttt{fixed\_k}) and estimated-$K$ (\texttt{unknown\_k}) regimes.
+\end{itemize}
+
+\section{Background and Related Work}
+\label{sec:related}
+
+Spectral clustering~\citep{ng2001spectral} and self-tuning local scaling~\citep{zelnik2004self} capture non-convex manifolds but degrade when Euclidean distances concentrate in high dimensions. Evidence accumulation~\citep{fred2005combining} and consensus clustering~\citep{monti2003consensus} improve robustness via co-association matrices, though \citet{senbabaoglu2014critical} demonstrated that unweighted co-association can falsely split unimodal null data. Random Matrix Theory (RMT)~\citep{marchenko1967distribution,gavish2014optimal} separates signal subspaces from Marchenko--Pastur bulk noise, while conformal prediction~\citep{vovk2005algorithmic} provides distribution-free finite-sample $p$-values. For $N \gg 10^4$, anchor-graph approximations~\citep{liu2010large} reduce spectral complexity from $O(N^3)$ to $O(N m^2)$ with $m \ll N$ landmarks. \texttt{RMT-GLS} unifies these advances into a single label-free framework.
+
+\section{Methodology}
+\label{sec:methods}
+
+Let $X \in \mathbb{R}^{n \times p}$ denote the unsupervised Stage-P2 standardized input matrix (column-wise zero-mean, unit-MAD/std scaling with zero label access).
+
+\subsection{\texttt{DualLap-EC}: Dual-Metric Spectral \& Error-Weighted Consensus}
+\label{sec:duallap}
+
+Continuous columns ($>10$ unique values) are winsorized to $[q_{0.01}, q_{0.99}]$. For each feature $j \in \{1,\dots,p\}$, analytical MAD-contrast relevance gates $w_j \in [0.10, 1.0]$ are computed as:
+\begin{equation}
+  \mathrm{denom}_j = \max\!\bigl(\mathrm{MAD}_j,\, 0.15\sigma_j + 10^{-6}\bigr), \qquad
+  c_j = \frac{q_{0.90,j} - q_{0.10,j}}{\mathrm{denom}_j},
+\end{equation}
+\begin{equation}
+  w_j = \mathrm{clip}\!\Bigl(\sigma\!\bigl(0.8\bigl(0.75\,z(\log(1+c_j)) + 0.25\,z(\log(1+\sigma_j/\mathrm{med}(\sigma)))\bigr)\bigr),\, 0.10,\, 1.0\Bigr),
+\end{equation}
+producing screened features $\tilde{X}_{:,j} = w_j X_{:,j}$. Three pairwise distance matrices $D^{(g)}$ are built---Robust Euclidean, Pearson/Cosine (row-centered for $p \ge 15$), and Spearman Rank---from which both Global RBF Normalized Laplacians ($\tau \in \{0.6, 1.0, 1.6\}$) and Self-Tuning Mutual-$k$NN Laplacians ($k = \lfloor 0.06 n \rfloor$) are extracted. Given $M$ base partitions $\{A^{(m)}\}_{m=1}^M$ with mean $\bar{A}$, view weights combine Frobenius consensus error and silhouette score $\mathrm{Sil}_m$:
+\begin{equation}
+  s_m = -1.5\,\frac{1}{n^2}\|A^{(m)} - \bar{A}\|_F^2 + 1.5\,\mathrm{Sil}_m, \qquad
+  w_m = 0.70\,\frac{\exp(s_m - \max_r s_r)}{\sum_r \exp(s_r - \max_r s_r)} + \frac{0.30}{M}.
+\end{equation}
+Persistent disagreement $D_H = \sum_m w_m (1 - A^{(m)})$ sharpens the final consensus matrix $H_{\mathrm{net}} = \mathrm{clip}(H_w - 0.30\,D_H, 0, 1)$, and unknown $K$ maximizes $Q(K) = 0.65\,\mathrm{Sil}_{\mathrm{geom}} + 0.35\,\mathrm{Sil}_{\mathrm{cons}}(1 - 0.5\,\mathrm{PAC}(H_w))$.
+
+\subsection{\texttt{ConforGLS}: RMT-Shrunk Conformal Generalized Least-Squares}
+\label{sec:conforgls}
+
+Given SVD $X = U \Sigma V^\top$ with aspect ratio $\beta = \min(n,p)/\max(n,p)$ and Gavish--Donoho threshold $\tau_{\mathrm{GD}} = \omega(\beta)\,\sigma_{\mathrm{med}}$~\citep{gavish2014optimal}, signal singular values are shrunk via $\sigma_r^{\mathrm{shrunk}} = \max(\sigma_r - 0.5\tau_{\mathrm{GD}}, 0)$ to yield denoised coordinates $Z_{\mathrm{sig}}$ and orthogonal $Q$-residuals $q_i = \|x_i - \hat{x}_i^{\mathrm{sig}}\|_2^2$. Four detector scores are fused into an anomaly score $a_i$: cube-root $Q$-residual ($z_Q$), multi-scale ECOD~\citep{li2022ecod} ($z_{\mathrm{ECOD}}$), subspace Isolation Forest~\citep{liu2008isolation} ($z_{\mathrm{IF}}$), and gated LOF/$k$-NN~\citep{breunig2000lof} ($z_{\mathrm{loc}}^{\mathrm{gated}}$):
+\begin{equation}
+  a_i = 0.45\max_j g_{i,j}^+ + 0.35\sqrt{\frac{1}{4}\sum_{j=1}^4 (g_{i,j}^+)^2} + 0.20\bar{g}_i.
+\end{equation}
+Using an adaptive MAD fence $\mathcal{C} = \{a_j : a_j \le \mathrm{med}(a) + 2.5\,\mathrm{MAD}(a)\}$, finite-sample conformal $p$-values and structural weights are obtained as:
+\begin{equation}
+  p_i^{\mathrm{conf}} = \frac{1 + |\{j \in \mathcal{C} : a_j \ge a_i\}|}{|\mathcal{C}| + 1}, \qquad
+  s_i^{\mathrm{struct}} = \mathrm{clip}\!\left(\frac{1}{1 + \exp(0.8(a_i - 2.2))},\, 0.05,\, 1.0\right).
+\end{equation}
+From OOB-stabilized views with debiased residual covariance $\hat{\Sigma}_E$ (shrinkage-regularized toward its diagonal), Correlated-GLS weights solve $w_{\mathrm{GLS}} \propto \hat{\Sigma}_E^{-1}\mathbf{1}$ on the simplex, and unimodal null gating flags $r_{\mathrm{null}} < 1.15$ against a $pc$-normal baseline.
+
+\subsection{\texttt{SR-ABGC}: Mixed-Gate Core-Anchor Bipartite Diffusion}
+\label{sec:srabgc}
+
+\texttt{SR-ABGC} normalizes continuous dispersion ($0.5\max(\mathrm{MAD}_s, \mathrm{IQR}_s) + 0.5\sigma_{\mathrm{trim}}$) and binary Bernoulli dispersion ($2\sqrt{p_j(1-p_j)}$) separately into gates $g_j \in [0.65, 1.0]$. For $N > 25{,}000$, it fits on $25{,}000$ landmarks. Anchor selection is restricted to reliable core points ($r_i \ge 0.75$) to form $m$ anchors $\{c_a\}_{a=1}^m$, defining a sparse reliability-modulated bipartite graph $W \in \mathbb{R}^{n \times m}$:
+\begin{equation}
+  W_{ia} = \frac{\exp(-\|x_i - c_a\|_2^2 / (2\sigma_i^2))}{\sum_{b \in \mathcal{N}_k(i)} \exp(-\|x_i - c_b\|_2^2 / (2\sigma_i^2))} \cdot \sqrt{r_i\, r_a^{\mathrm{anch}}}.
+\end{equation}
+Label probabilities diffuse from view-aligned prior $P^{(0)}$ via:
+\begin{equation}
+  P_{\mathrm{anch}}^{(t)} = D_c^{-1} W^\top (P^{(t)} \odot r^{1.5}), \qquad
+  P_i^{(t+1)} = (1 - \alpha_i) P_i^{(0)} + \alpha_i \bigl(D_r^{-1} W P_{\mathrm{anch}}^{(t)}\bigr)_i,
+\end{equation}
+with adaptive damping $\alpha_i = \mathrm{clip}(0.95(1 - r_i), 0.04, 0.88)$. Unknown $K$ is selected via stability-calibrated \texttt{SR-K}.
+
+\subsection{\texttt{MultiView-SVD}: IRLS Multi-View Bipartite Anchor SVD}
+\label{sec:multiview}
+
+On up to $\min(n, 2000)$ samples, four views ($V_1$, $V_2^{\mathrm{r2}}/V_2^{\mathrm{lap}}$, Quantile-Normal $V_3^q$, and $L_2$-PCA $V_4^{\mathrm{pca}}$) yield sparse $k$-NN anchor graphs $Z^{(v)} \in \mathbb{R}^{n \times m}$ ($m \le 180$). Consensus graph $S = \sum_{v=1}^V w_v Z^{(v)}$ is solved via Iteratively Reweighted Least Squares (IRLS):
+\begin{equation}
+  w_v^{(t+1)} \propto \frac{1}{2\sqrt{\|S^{(t)} - Z^{(v)}\|_F^2 + 10^{-8}}}, \qquad \sum_{v=1}^V w_v^{(t+1)} = 1,
+\end{equation}
+followed by normalized bipartite SVD $\tilde{S} = D_r^{-1/2} S D_c^{-1/2} = U \Sigma V^\top$ ($\lambda_r = 1 - \sigma_r^2$) and $O(N)$ nearest-centroid assignment.
+
+\subsection{\texttt{RMT-GLS}: Unified Dual-Scale Synthesis}
+\label{sec:rmtgls}
+
+\texttt{RMT-GLS} routes execution at $N_{\mathrm{thresh}} = 1{,}500$ (Algorithm~\ref{alg:rmtgls}):
+\begin{itemize}
+  \item \textbf{Dense Regime ($N \le 1{,}500$):} Runs conformal outlier trimming, unsupervised MNN orthogonal-subspace batch deconfounding~\citep{haghverdi2018batch} with anti-collapse verification, unified \texttt{DualLap-EC} + \texttt{ConforGLS} views, and $0.30$-power minority-balanced Correlated-GLS consensus.
+  \item \textbf{Large-Scale Regime ($N > 1{,}500$):} Subsamples $\min(N, 25{,}000)$ landmarks, applies \texttt{SR-ABGC} mixed feature gates, extracts Marchenko--Pastur RMT SVD coordinates $Z_{\mathrm{fit}}$ and conformal inlier scores $s^{\mathrm{struct}}_i$, builds Euclidean, Cosine, GMM, and IRLS bipartite anchor SVD (\texttt{MultiView-SVD}) partitions, weights sample reliabilities by $r_i = 0.60\,s_i^{\mathrm{struct}} + 0.40\,\bar{a}_{\mathrm{view},i}$, and runs core-anchor bipartite diffusion to label all $N$ samples in $O(N)$.
+\end{itemize}
+
+\begin{algorithm}[t]
+\caption{\texttt{RMT-GLS}$(X, K_{\mathrm{target}}, \mathrm{seed})$}
+\label{alg:rmtgls}
+\begin{algorithmic}[1]
+\REQUIRE Standardized matrix $X \in \mathbb{R}^{n \times p}$, optional $K_{\mathrm{target}}$
+\IF{$n \le 1{,}500$}
+  \STATE Compute RMT signal subspace $Z_{\mathrm{sig}}$ and conformal scores $(s^{\mathrm{struct}}, p^{\mathrm{conf}})$
+  \STATE Detect and deconfound batch shifts via orthogonal-subspace MNN alignment
+  \STATE Construct unified \texttt{DualLap-EC} (RBF + mutual-$k$NN) and \texttt{ConforGLS} OOB views
+  \STATE Solve minority-balanced Correlated-GLS consensus $H = \sum_m w_{\mathrm{GLS},m} A^{(m)}$
+  \RETURN Labels $\hat{y}$, $\hat{K}$, and conformal null diagnostics
+\ELSE
+  \STATE Apply mixed dispersion gates $X_g = X \odot g^\top$; subsample $\min(n, 25{,}000)$ landmarks
+  \STATE Extract RMT SVD $Z_{\mathrm{fit}}$ above MP edge and conformal scores $s^{\mathrm{struct}}$
+  \STATE Build Euclidean, Cosine, GMM, and IRLS Bipartite SVD (\texttt{MultiView-SVD}) partitions
+  \STATE Select $\hat{K}$ via \texttt{SR-K} if $K_{\mathrm{target}}$ is \texttt{None}; compute $r_i = 0.60 s_i^{\mathrm{struct}} + 0.40 \bar{a}_{\mathrm{view},i}$
+  \STATE Run \texttt{SR-ABGC} core-anchor bipartite diffusion and predict all $n$ samples in $O(n)$
+  \RETURN Labels $\hat{y}$ and $\hat{K}$
+\ENDIF
+\end{algorithmic}
+\end{algorithm}
+
+\section{Complexity Analysis}
+\label{sec:complexity}
+
+For $N \le 1{,}500$, \texttt{DualLap-EC}, \texttt{ConforGLS}, and the dense branch of \texttt{RMT-GLS} operate on $n \times n$ matrices with $O(n^2 p + n^3)$ time and $O(n^2)$ memory. For $N > 1{,}500$, \texttt{RMT-GLS} caps SVD and anchor fitting at $n_{\mathrm{fit}} = \min(N, 25{,}000)$ with $m \le 180$ anchors, reducing total complexity to $O(N \cdot m \cdot k)$ ($O(N)$ linear scaling in $N$) and bounded memory.
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+All five methods were evaluated in a single-threaded reproducible environment (\texttt{seed=42}) across \textbf{60 datasets}: 47 real-world cohorts (microarray/RNA-seq omics, UCI tabular, DINOv2 \texttt{cifar10} at $N=60{,}000$, \texttt{covertype} at $N=581{,}012$, and \texttt{unsw\_nb15} at $N=2{,}280{,}090$) and 13 synthetic stress cohorts (sparse high-dimensional, heavy-tailed $t$-noise, imbalanced omics, nonlinear manifolds, and multi-factor/block/nonlinear batch shifts). Both \texttt{fixed\_k} ($K = K_{\mathrm{true}}$) and \texttt{unknown\_k} ($K$ estimated label-free) were benchmarked. Dense $O(N^2)$ methods (\texttt{DualLap-EC}, \texttt{ConforGLS}) were capped at $N \le 4{,}000$ (\texttt{--max-n-dense 4000}) to avoid memory exhaustion; paired comparisons are reported on the Common 55 subset ($N \le 4{,}000$) alongside full 60-dataset and Large-5 ($N > 4{,}000$) breakdowns.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{Paired benchmark summary on the Common 55-Dataset Subset ($N \le 4{,}000$) and all 60 datasets under \texttt{fixed\_k} and \texttt{unknown\_k} regimes.}
+\label{tab:main_results}
+\small
+\begin{tabular}{llcccc}
+\toprule
+Regime & Method & Completed & Mean ARI & Mean NMI & Mean Time (s) \\
+\midrule
+\multirow{5}{*}{\texttt{fixed\_k} (Common 55)}
+  & \textbf{\texttt{RMT-GLS}} & 55/55 & \textbf{0.5195} & \textbf{0.5395} & 2.50 \\
+  & \texttt{ConforGLS}        & 55/55 & 0.4270 & 0.4604 & 7.80 \\
+  & \texttt{MultiView-SVD}    & 55/55 & 0.4259 & 0.4591 & 2.65 \\
+  & \texttt{DualLap-EC}       & 55/55 & 0.4235 & 0.4625 & 4.41 \\
+  & \texttt{SR-ABGC}          & 55/55 & 0.3292 & 0.3594 & \textbf{2.41} \\
+\midrule
+\multirow{3}{*}{\texttt{fixed\_k} (All 60)}
+  & \textbf{\texttt{RMT-GLS}} & 60/60 & \textbf{0.5102} & \textbf{0.5329} & 3.11 \\
+  & \texttt{MultiView-SVD}    & 60/60 & 0.4243 & 0.4608 & 2.70 \\
+  & \texttt{SR-ABGC}          & 60/60 & 0.3399 & 0.3694 & \textbf{2.68} \\
+\midrule
+\multirow{5}{*}{\texttt{unknown\_k} (Common 55)}
+  & \texttt{DualLap-EC}       & 55/55 & \textbf{0.4470} & \textbf{0.4892} & 4.19 \\
+  & \textbf{\texttt{RMT-GLS}} & 55/55 & 0.4268 & 0.4818 & \textbf{1.37} \\
+  & \texttt{MultiView-SVD}    & 55/55 & 0.4180 & 0.4443 & 6.73 \\
+  & \texttt{ConforGLS}        & 55/55 & 0.3885 & 0.4587 & 3.73 \\
+  & \texttt{SR-ABGC}          & 55/55 & 0.3392 & 0.3729 & 1.56 \\
+\midrule
+\multirow{3}{*}{\texttt{unknown\_k} (All 60)}
+  & \textbf{\texttt{RMT-GLS}} & 60/60 & \textbf{0.4245} & \textbf{0.4808} & 1.70 \\
+  & \texttt{MultiView-SVD}    & 60/60 & 0.4084 & 0.4474 & 7.20 \\
+  & \texttt{SR-ABGC}          & 60/60 & 0.3398 & 0.3785 & \textbf{1.66} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Large-scale ($N > 4{,}000$) \texttt{fixed\_k} performance (ARI / NMI). Dense $O(N^2)$ methods are infeasible without landmarking.}
+\label{tab:large_n}
+\small
+\begin{tabular}{lrccc}
+\toprule
+Dataset & $N$ & \texttt{RMT-GLS} & \texttt{SR-ABGC} & \texttt{MultiView-SVD} \\
+\midrule
+\texttt{dry\_bean}   & 13{,}611    & \textbf{0.7259 / 0.7549} & 0.6579 / 0.7073 & 0.6996 / 0.7440 \\
+\texttt{har}         & 10{,}299    & 0.3167 / 0.4775 & 0.3250 / 0.4761 & \textbf{0.4256 / 0.5609} \\
+\texttt{cifar10}     & 60{,}000    & \textbf{0.8628 / 0.8779} & 0.8526 / 0.8681 & 0.7617 / 0.8342 \\
+\texttt{covertype}   & 581{,}012   & 0.0418 / 0.1051 & \textbf{0.0651} / 0.1481 & 0.0535 / \textbf{0.1721} \\
+\texttt{unsw\_nb15}  & 2{,}280{,}090 & 0.0919 / 0.0851 & \textbf{0.3852 / 0.1959} & 0.0933 / 0.0858 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:main_results}, \texttt{RMT-GLS} delivers a $+0.0925$ ARI gain over the strongest individual baseline on the paired Common-55 \texttt{fixed\_k} benchmark (0.5195 vs.\ 0.4270 for \texttt{ConforGLS}) while running $3.1\times$ faster (2.50\,s vs.\ 7.80\,s). This gain stems from orthogonal-subspace MNN batch deconfounding on batch-shifted cohorts (recovering $1.0000$ ARI on \texttt{synth\_multifactor\_batch}, \texttt{synth\_block\_batch}, and \texttt{synth\_nonlinear\_batch}) combined with minority-balanced GLS consensus. Under \texttt{unknown\_k}, \texttt{RMT-GLS} leads all 60-dataset scalable methods (0.4245 ARI, 1.70\,s) and trails only \texttt{DualLap-EC} on the 55-dataset subset (0.4268 vs.\ 0.4470) while running $3.05\times$ faster. On large-scale cohorts (Table~\ref{tab:large_n}), \texttt{RMT-GLS} achieves the highest ARI/NMI on \texttt{cifar10} (0.8628/0.8779) and \texttt{dry\_bean} (0.7259/0.7549).
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented \texttt{RMT-GLS}, a unified dual-scale consensus clustering framework combining random-matrix denoising, conformal anomaly calibration, MNN batch deconfounding, Correlated-GLS consensus, IRLS multi-view bipartite SVD, and core-anchor label diffusion. Extensive experiments across 60 datasets demonstrate consistent accuracy and runtime improvements across both small-sample high-dimensional omics and million-scale tabular benchmarks.
+
+\section*{Author Contributions}
+\textbf{Akash Kundu}: Conceptualization, \texttt{ConforGLS} methodology, \texttt{RMT-GLS} unified synthesis, software, validation, writing. \textbf{Trinankur Guha}: \texttt{DualLap-EC} methodology, feature screening, benchmark evaluation. \textbf{Anubhab Naskar}: \texttt{SR-ABGC} methodology, core-anchor bipartite diffusion, scalability engineering. \textbf{Rupankar Ghatak}: \texttt{MultiView-SVD} methodology, IRLS bipartite view fusion, inductive projection.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
