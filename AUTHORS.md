@@ -14,5 +14,5 @@ This file records author sign-offs for `RMT-GLS`. Co-authors can add their GitHu
 | :--- | :--- | :--- | :--- | :--- |
 | Akash Kundu | `@AkashKundu114` | Conceptualization, Methodology, Software, Formal analysis, Validation | 2026-12-14 | Signed off |
 | Trinankur Guha | `@<github-handle>` | Conceptualization, Methodology, Software, Investigation, Validation | YYYY-MM-DD | Pending |
-| Anubhab Naskar | `@<github-handle>` | Methodology, Software, Scalability engineering, Validation | YYYY-MM-DD | Pending |
+| Anubhab Naskar | `@TechieAnubhab` | Methodology, Software, Scalability engineering, Validation | 2026-12-14 | Signed off |
 | Rupankar Ghatak | `@RockingRupankar` | Methodology, Software, Validation, Visualization | 2026-12-14 | Signed off |
