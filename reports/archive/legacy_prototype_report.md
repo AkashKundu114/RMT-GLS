@@ -16,7 +16,7 @@ High-dimensional biomedical omics ($p \gg n$), noisy clinical tabular cohorts, a
 3. **Outlier & batch confounding:** Gross outliers and technical batch shifts inflate consensus instability while collapsing true biological ARI.
 4. **Mixed-modality & $K=2$ collapse:** Raw Silhouette scoring systematically collapses unknown-$K$ selection to $K=2$, and continuous-only screening distorts mixed continuous/binary tabular data.
 
-To resolve all four challenges without label leakage, the pre-refactor architecture unified three specialized algorithms—**`SpecDual`**, **`ConforGLS`**, and **`ParesClust`**—into **`AdaptiveSpec`**.
+To resolve all four challenges without label leakage, the pre-refactor architecture unified three specialized algorithms (**`SpecDual`**, **`ConforGLS`**, and **`ParesClust`**) into **`AdaptiveSpec`**.
 
 ---
 
@@ -73,10 +73,10 @@ flowchart TD
 External baselines evaluated in [method_ranking_summary.csv](../results/method_ranking_summary.csv) across `55` datasets (`42` cohorts + `13` synthetic):
 - **Classical Single-View:** `kmeans`, `agglomerative` (Ward), `gmm` (Gaussian Mixture), `spectral` (RBF/kNN spectral), `hdbscan` (density-based, `unknown_k`).
 - **Consensus & High-D Literature Comparators:**
-  - `monti_cc` — Monti et al. (2003) resampling consensus clustering.
-  - `sc3_bulk` — Kiselev et al. (2017) SC3 bulk adaptation (Euclidean/Pearson/Spearman Laplacians + consensus).
-  - `safe_hc` — Yang et al. (2019) SAFE clustering (CSPA + MCLA hypergraph/hierarchical consensus).
-  - `cohirf_ref` — CoHiRF (arXiv:2502.00380) random subspace hierarchical consensus.
+  - `monti_cc`: Monti et al. (2003) resampling consensus clustering.
+  - `sc3_bulk`: Kiselev et al. (2017) SC3 bulk adaptation (Euclidean/Pearson/Spearman Laplacians + consensus).
+  - `safe_hc`: Yang et al. (2019) SAFE clustering (CSPA + MCLA hypergraph/hierarchical consensus).
+  - `cohirf_ref`: CoHiRF (arXiv:2502.00380) random subspace hierarchical consensus.
 
 ---
 
@@ -177,11 +177,11 @@ From [updated_ranking_47cohorts.csv](../results/updated_ranking_47cohorts.csv):
 | `breast_cancer_wdbc` | 569 | 0.4708 | 0.7989 | 0.6710 | **0.8116** |
 | `mice_protein` | 1,080 | **0.7778** | 0.5059 | 0.1900 | 0.6390 |
 | `synth_v3_heavytail` | 210 | 0.9857 | **1.0000** | 0.4073 | **1.0000** |
-| `dry_bean` | 13,611 | — | — | 0.6579 | **0.6846** (`0.56s`) |
-| `har` | 10,299 | — | — | 0.3250 | **0.3668** (`1.82s`) |
-| `cifar10` (DINOv2) | 60,000 | — | — | **0.8526** (`2.28s`) | 0.8002 (`4.27s`) |
-| `covertype` | 581,012 | — | — | **0.0651** (`1.20s`) | 0.0454 (`1.93s`) |
-| `unsw_nb15` | 2,280,090 | — | — | **0.3852** (`4.01s`) | 0.0916 (`5.00s`) |
+| `dry_bean` | 13,611 | - | - | 0.6579 | **0.6846** (`0.56s`) |
+| `har` | 10,299 | - | - | 0.3250 | **0.3668** (`1.82s`) |
+| `cifar10` (DINOv2) | 60,000 | - | - | **0.8526** (`2.28s`) | 0.8002 (`4.27s`) |
+| `covertype` | 581,012 | - | - | **0.0651** (`1.20s`) | 0.0454 (`1.93s`) |
+| `unsw_nb15` | 2,280,090 | - | - | **0.3852** (`4.01s`) | 0.0916 (`5.00s`) |
 
 ### 6.2 12-Method Reference Comparison Across `55` Datasets (`42` Cohorts + `13` Synthetic)
 From [method_ranking_summary.csv](../results/method_ranking_summary.csv) (comparing the dense `DMSC_GLS` core of `AdaptiveSpec` against `RC_GLS`/`ConforGLS`, `DMS_EC`/`SpecDual`, and `9` external baselines):

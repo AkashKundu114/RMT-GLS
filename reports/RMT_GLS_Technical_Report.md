@@ -1,7 +1,7 @@
 # `RMT-GLS` Verified Technical Report & Reproducibility Summary
 
 **Scope:** Unified 5-method benchmark across **60 datasets** (**47 real cohorts** + **13 synthetic stress suites**, $N = 57$ to $2{,}280{,}090$), external literature baselines, batch-stress evaluations, `EXP-02b` outlier detection, and component ablations (`seed=42`, `--max-n-dense 4000`).  
-**Audited Sources:** [`results/benchmark_all_60.csv`](../results/benchmark_all_60.csv), [`results/benchmark_all_60_unknown_k.csv`](../results/benchmark_all_60_unknown_k.csv), [`results/external_baselines_comparison.csv`](../results/external_baselines_comparison.csv), [`results/ablation_benchmarks.csv`](../results/ablation_benchmarks.csv), verified by [`paper_tmlr/verify_benchmarks.py`](../paper_tmlr/verify_benchmarks.py).
+**Audited Sources:** [`results/benchmark_all_60.csv`](../results/benchmark_all_60.csv), [`results/benchmark_all_60_unknown_k.csv`](../results/benchmark_all_60_unknown_k.csv), [`results/external_baselines_comparison.csv`](../results/external_baselines_comparison.csv), [`results/ablation_benchmarks.csv`](../results/ablation_benchmarks.csv).
 
 ---
 
@@ -47,4 +47,4 @@
 
 ## 3. Reproducibility Verification
 
-Run [`python paper_tmlr/verify_benchmarks.py`](../paper_tmlr/verify_benchmarks.py) and `python -m pytest tests/test_suite.py -v` (13/13 checks pass) to independently confirm all numbers, figures, and zero-leakage input checks.
+Run `python -m pytest tests/test_suite.py -v` (13/13 checks pass) and the scripts in `scripts/` to independently reproduce all numbers and zero-leakage input checks.

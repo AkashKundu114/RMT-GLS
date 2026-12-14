@@ -6,7 +6,7 @@ A unified, zero-label-leakage consensus clustering benchmark suite spanning **60
 
 ## Unified Architecture (5 Methods)
 
-`RMT-GLS` synthesizes four complementary consensus clustering prototypes into a single regime-adaptive framework:
+`RMT-GLS` combines four consensus clustering methods into a single regime-adaptive pipeline:
 
 | Method | Diagnosed Challenge & Core Contribution | Scaling | Module |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ For exact mathematical formulations and pseudocode across all five algorithms, s
 
 ## Audited 60-Dataset Benchmark Summary
 
-All results below are independently verified directly from raw CSV logs via [`paper_tmlr/verify_benchmarks.py`](paper_tmlr/verify_benchmarks.py) (`seed=42`, `--max-n-dense 4000` for $O(N^2)$ methods).
+All numbers below come directly from the raw CSV logs in [`results/`](results/README.md) (`seed=42`, `--max-n-dense 4000` for $O(N^2)$ methods).
 
 ### 1. Known-$K$ (`fixed_k`)
 
@@ -67,7 +67,6 @@ All results below are independently verified directly from raw CSV logs via [`pa
 ├── tests/                # Unit and integration tests (pytest, 13 checks)
 ├── results/              # Audited benchmark/ablation CSVs and markdown verification report
 ├── reports/              # Technical summary report (RMT_GLS_Technical_Report.md)
-├── paper_tmlr/           # TMLR LaTeX manuscript, audited tables/summaries, and vector PDF figure generator
 ├── ALGORITHMS.md         # Exact mathematical formulations implemented in src/methods/
 └── README.md             # Project overview and quick start
 ```
@@ -89,10 +88,6 @@ python scripts/benchmark_suite.py --datasets all --regime fixed_k --seed 42 --ma
 python scripts/benchmark_suite.py --datasets all --regime unknown_k --seed 42 --max-n-dense 4000
 python scripts/run_full_ablation.py --workers 4 --seed 42
 python scripts/bench_external_baselines.py
-
-# Verify all audited numbers and regenerate vector PDF figures
-python paper_tmlr/verify_benchmarks.py
-python paper_tmlr/generate_tmlr_figures.py
 ```
 
 *Provenance note on CSV identifiers:* In `results/external_baselines_comparison.csv` and `results/ablation_benchmarks.csv`, the `RMT-GLS` Regime A core (paired with `dmsc_anchor.py` above $N = 1{,}500$) is logged as `DMSC_GLS`, standalone `DualLap-EC*` / `ConforGLS*` comparators are logged as `DMS_EC` / `RC_GLS`, and the four direct ablations are logged as `DMSC_no_anchor`, `DMSC_no_batch`, `DMSC_no_gls`, and `DMSC_no_dms_views`.

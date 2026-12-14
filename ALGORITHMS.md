@@ -94,7 +94,7 @@ Over $P_{\mathrm{samp}} \le 6{,}000$ upper-triangular pairs, Ridge-ESS Correlate
 
 ### Regime A ($N \le 1{,}500$): Batch-Deconfounded Spectral + Conformal GLS
 ([`src/methods/dmsc_gls.py`](src/methods/dmsc_gls.py), [`src/methods/dmsc_batch.py`](src/methods/dmsc_batch.py), [`src/methods/dmsc_fast.py`](src/methods/dmsc_fast.py))
-1. **Stage 0 — Zero-Leakage MNN Batch Detection & Harmonization**: Tests candidate batch partitions via broad feature $R^2$, orthogonal-subspace cross-batch $k$-NN mixing, Gates A/B (silhouette & covariance alignment), and an anti-collapse silhouette-excess verification before within-batch residualization.
+1. **Stage 0: Zero-Leakage MNN Batch Detection & Harmonization**: Tests candidate batch partitions via broad feature $R^2$, orthogonal-subspace cross-batch $k$-NN mixing, Gates A/B (silhouette & covariance alignment), and an anti-collapse silhouette-excess verification before within-batch residualization.
 2. **Stage 1**: Gavish–Donoho (2017) shrinkage + 4-geometry conformal outlier trimming ($\mathrm{trim}_i = \mathrm{clip}(s_i^{\mathrm{struct}}, 0.05, 1.0)$).
 3. **Stage 2**: Up to 14 diversity-pruned OOB-stabilized views (`ConforGLS`) + 6 inlier-screened non-Euclidean spectral Laplacians (`DualLap-EC`).
 4. **Stage 3–4**: $K_m$-ary debiased Ridge-GLS consensus + mutual-$k$NN/MST extraction + $pc$-normal null gate + 4-tier assignment (`CORE`, `HALO`, `UNCERTAIN`, `OUTLIER`).
