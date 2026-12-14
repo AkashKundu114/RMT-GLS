@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: "RMT-GLS: Regime-Adaptive Dual-Scale Conformal GLS & Anchor-Bipartite Consensus Clustering"
+message: "If you use this software or benchmark suite, please cite it using the metadata below."
+type: software
+version: 1.0.0
+date-released: 2026-12-14
+license: MIT
+repository-code: "https://github.com/AkashKundu114/RMT-GLS"
+url: "https://github.com/AkashKundu114/RMT-GLS"
+keywords:
+  - consensus-clustering
+  - random-matrix-theory
+  - conformal-prediction
+  - spectral-clustering
+  - high-dimensional-data
+  - machine-learning
+authors:
+  - given-names: Akash
+    family-names: Kundu
+    email: akashkundu1152@gmail.com
+  - given-names: Trinankur
+    family-names: Guha
+  - given-names: Anubhab
+    family-names: Naskar
+  - given-names: Rupankar
+    family-names: Ghatak

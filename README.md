@@ -102,6 +102,7 @@ python scripts/bench_external_baselines.py
 ## Community & License
 
 - **License:** [MIT License](LICENSE)
+- **Citation:** [CITATION.cff](CITATION.cff)
 - **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Security Policy:** [SECURITY.md](SECURITY.md)
