@@ -1,6 +1,8 @@
+> **Historical Archive Notice:** This report documents an earlier pre-refactor prototype snapshot (`AdaptiveSpec` / `SpecDual` / `ParesClust`). For the current unified 5-method benchmark suite and TMLR manuscript results, see [`RMT_GLS_Technical_Report.md`](../RMT_GLS_Technical_Report.md) and [`paper_tmlr/main.pdf`](../../paper_tmlr/main.pdf).
+
 # Comprehensive Technical Report: `AdaptiveSpec` & Unified Consensus Clustering Suite
 
-**Repository:** `D:\DMSC_GLS` (`main` branch)  
+**Repository:** `RMT-GLS` (historical pre-refactor snapshot)
 **Date:** 2026-12-06  
 **Scope:** Synthesis, Architecture, Dataset Inventory (`47` Real Cohorts + `13` Synthetic = `60` Datasets), Ensemble Techniques, Reference Baselines, and Verified Multi-Regime Rankings across `SpecDual`, `ConforGLS`, `ParesClust`, and `AdaptiveSpec`.
 
@@ -14,7 +16,7 @@ High-dimensional biomedical omics ($p \gg n$), noisy clinical tabular cohorts, a
 3. **Outlier & batch confounding:** Gross outliers and technical batch shifts inflate consensus instability while collapsing true biological ARI.
 4. **Mixed-modality & $K=2$ collapse:** Raw Silhouette scoring systematically collapses unknown-$K$ selection to $K=2$, and continuous-only screening distorts mixed continuous/binary tabular data.
 
-To resolve all four challenges without label leakage, `D:\DMSC_GLS` unifies three specialized algorithms—**`SpecDual`**, **`ConforGLS`**, and **`ParesClust`**—into a regime-adaptive framework, **`AdaptiveSpec`**.
+To resolve all four challenges without label leakage, the pre-refactor architecture unified three specialized algorithms—**`SpecDual`**, **`ConforGLS`**, and **`ParesClust`**—into **`AdaptiveSpec`**.
 
 ---
 

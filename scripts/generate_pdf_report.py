@@ -27,7 +27,7 @@ from reportlab.platypus import (
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "results"
-FIG_DIR = RESULTS_DIR / "figures"
+FIG_DIR = RESULTS_DIR / "legacy" / "figures"
 
 
 def _make_charts(df: pd.DataFrame, sum_df: pd.DataFrame) -> dict[str, Path]:
@@ -161,9 +161,13 @@ def _make_charts(df: pd.DataFrame, sum_df: pd.DataFrame) -> dict[str, Path]:
     fig.savefig(fig3_path, dpi=220)
     plt.close(fig)
 
-    # 4. 7-Algorithm NACC NEXT (4) + Suite (3) Comparison Chart
-    fig4_path = FIG_DIR / "fig4_nacc4_vs_suite.png"
-    nacc_csv = RESULTS_DIR / "nacc4_vs_suite_comparison.csv"
+    # 4. 7-Algorithm Legacy Prototype (4) + Suite (3) Comparison Chart
+    fig4_path = FIG_DIR / "fig4_prototype_comparison.png"
+    nacc_csv = (
+        RESULTS_DIR / "legacy" / "early_prototype_4way_comparison.csv"
+        if (RESULTS_DIR / "legacy" / "early_prototype_4way_comparison.csv").is_file()
+        else RESULTS_DIR / "nacc4_vs_suite_comparison.csv"
+    )
     if nacc_csv.is_file():
         ndf = pd.read_csv(nacc_csv)
         piv_n = ndf.pivot(index="dataset", columns="method", values="ari")
@@ -277,7 +281,9 @@ def build_pdf() -> Path:
     sum_df = pd.read_csv(RESULTS_DIR / "ablation_summary.csv")
     figs = _make_charts(df, sum_df)
 
-    out_pdf = RESULTS_DIR / "DMSC_GLS_Technical_Report.pdf"
+    out_dir = ROOT / "reports" / "archive"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_pdf = out_dir / "legacy_dmsc_gls_technical_report.pdf"
     doc = SimpleDocTemplate(
         str(out_pdf),
         pagesize=letter,

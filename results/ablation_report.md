@@ -1,4 +1,6 @@
-# DMSC_GLS Full Ablation & Scaling Verification Report
+# `RMT-GLS` (Regime A Core) Full Ablation & Scaling Verification Report
+
+> **Provenance note:** All numbers below match `results/ablation_benchmarks.csv` and `results/ablation_summary.csv` verbatim. In the CSV logs, `DMSC_GLS` denotes `RMT-GLS` (Regime A Core with `dmsc_anchor.py` above $N = 1{,}500$), `DMS_EC` / `RC_GLS` denote standalone `DualLap-EC*` / `ConforGLS*` comparators, and `DMSC_no_*` denote the four component ablations (`w/o Anchor Routing`, `w/o Batch Gate`, `w/o GLS Debias`, and `w/o DualLap Views`).
 
 - Real cohorts evaluated: **42** (including all 23 core cohorts)
 - Synthetic datasets evaluated: **13** + 8 three-batch shifted cohorts + 3 EXP-02b outlier suites + n=20,000 scaling suite

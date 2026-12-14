@@ -19,10 +19,26 @@ env/
 # Large cached datasets (reproduced via python data/download_cohorts.py)
 data/cohorts/
 
-# Generated benchmark CSVs
-results/*.csv
+# Track verified benchmark CSVs for reviewer reproducibility, ignore ad-hoc root scratch CSVs
+!results/*.csv
 !results/.gitkeep
 results_comparison.csv
+
+# Manuscript / paper directories (kept locally, not uploaded)
+paper/
+paper_*/
+
+# LaTeX intermediate build files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.spl
+*.toc
+*.fdb_latexmk
+*.fls
+*.synctex.gz
 
 # OS / IDE
 .DS_Store

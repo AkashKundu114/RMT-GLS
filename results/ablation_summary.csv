@@ -1,0 +1,8 @@
+method,core23_median_ari_fixed,all_cohorts_median_ari_fixed,all_cohorts_median_ari_unk,synth_clean_median_ari,batch_stress_mean_ari,batch_stress_median_ari,exp02b_min_auroc,n_le_1000_total_sec,thyroid_ann_ari_fixed,thyroid_ann_sec_fixed,scale20k_sec_fixed
+DMS_EC,0.2933,0.2662,0.2693,0.9857,0.1233,0.1325,,64.1,-0.0257,45.98,
+RC_GLS,0.1776,0.2026,0.2132,1.0,0.1297,0.1488,1.0,164.02,0.0008,52.66,
+DMSC_GLS,0.3048,0.2891,0.2596,1.0,0.5978,0.7568,1.0,95.63,0.0018,2.3,9.45
+DMSC_no_anchor,0.3048,0.2891,0.2813,1.0,0.5983,0.9214,,93.75,0.0015,115.51,
+DMSC_no_batch,0.3048,0.2891,0.2596,1.0,0.1541,0.1582,1.0,86.04,0.0018,1.83,8.76
+DMSC_no_gls,0.2739,0.246,0.2736,1.0,0.5996,0.7692,1.0,92.87,0.0018,1.97,7.33
+DMSC_no_dms_views,0.1776,0.2141,0.1406,0.9305,0.5457,0.4678,1.0,79.84,0.0014,1.6,6.02
