@@ -1,6 +1,6 @@
 # `RMT-GLS`: Dual-Scale Conformal GLS & Anchor-Bipartite Consensus Clustering
 
-A unified, zero-label-leakage consensus clustering benchmark suite spanning **60 datasets** (**47 real-world cohorts + 13 synthetic stress suites**, from $N = 57$ biomedical omics (`bladderbatch`) up to $N = 2{,}280{,}090$ cybersecurity flows (`unsw_nb15`)).
+A unified, zero-label-leakage consensus clustering benchmark suite spanning **60 datasets** (**47 real-world cohorts + 13 synthetic stress suites**, from `N = 57` biomedical omics (`bladderbatch`) up to `N = 2,280,090` cybersecurity flows (`unsw_nb15`)).
 
 ---
 
@@ -10,11 +10,11 @@ A unified, zero-label-leakage consensus clustering benchmark suite spanning **60
 
 | Method | Diagnosed Challenge & Core Contribution | Scaling | Module |
 | --- | --- | --- | --- |
-| **`DualLap-EC`** | Winsorized ($[q_{0.005}, q_{0.995}]$) MAD-contrast feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-$k$NN Laplacians, error/silhouette consensus | $O(N^2)$ | [`src/methods/dual_lap_ec/`](src/methods/dual_lap_ec/__init__.py) |
-| **`MultiView-SVD`** | Multi-scale geometry views ($L_2$, $R^2_{\mathrm{1D}}$, Laplacian, Quantile-Normal, PCA), IRLS view-weighted bipartite anchor SVD ($m \le 180$), inductive centroid assignment | $O(N)$ | [`src/methods/multiview_svd/`](src/methods/multiview_svd/__init__.py) |
-| **`SR-ABGC`** | Separate binary/continuous dispersion gates (`DeGSA-FS`), stability-calibrated `SR-K`, core-prioritized anchor bipartite diffusion ($25{,}000$-landmark streaming) | $O(N)$ | [`src/methods/sr_abgc/`](src/methods/sr_abgc/__init__.py) |
-| **`ConforGLS`** | Gavish–Donoho (2017) RMT shrinkage, 4-geometry conformal outlier engine ($Q$-res, `ECOD`, `iForest`, gated `LOF`), $K_m$-ary debiased Correlated-GLS, $pc$-normal null gate | $O(N^2)$ | [`src/methods/confor_gls/`](src/methods/confor_gls/__init__.py) |
-| **`RMT-GLS`** *(Proposed)* | **Regime-adaptive router at $N = 1{,}500$:**<br>• **Regime A ($N \le 1{,}500$):** Zero-leakage MNN batch deconfounding + conformal trimming + `DualLap-EC` views + RMT-OOB views + Ridge-GLS consensus<br>• **Regime B ($N > 1{,}500$):** $O(N)$ mixed gates + $25{,}000$-landmark RMT SVD + conformal scoring + `IRLS` bipartite SVD + `SR-ABGC` diffusion | $O(N)$ / $O(N^2)$ | [`src/methods/rmt_gls/`](src/methods/rmt_gls/__init__.py) |
+| **`DualLap-EC`** | Winsorized ([q0.005, q0.995]) MAD-contrast feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-kNN Laplacians, error/silhouette consensus | O(N²) | [`src/methods/dual_lap_ec/`](src/methods/dual_lap_ec/__init__.py) |
+| **`MultiView-SVD`** | Multi-scale geometry views (L2, R²_1D, Laplacian, Quantile-Normal, PCA), IRLS view-weighted bipartite anchor SVD (`m <= 180`), inductive centroid assignment | O(N) | [`src/methods/multiview_svd/`](src/methods/multiview_svd/__init__.py) |
+| **`SR-ABGC`** | Separate binary/continuous dispersion gates (`DeGSA-FS`), stability-calibrated `SR-K`, core-prioritized anchor bipartite diffusion (25,000-landmark streaming) | O(N) | [`src/methods/sr_abgc/`](src/methods/sr_abgc/__init__.py) |
+| **`ConforGLS`** | Gavish-Donoho (2017) RMT shrinkage, 4-geometry conformal outlier engine (Q-res, `ECOD`, `iForest`, gated `LOF`), Km-ary debiased Correlated-GLS, pc-normal null gate | O(N²) | [`src/methods/confor_gls/`](src/methods/confor_gls/__init__.py) |
+| **`RMT-GLS`** *(Proposed)* | **Regime-adaptive router at N = 1,500:**<br>• **Regime A (N ≤ 1,500):** Zero-leakage MNN batch deconfounding + conformal trimming + `DualLap-EC` views + RMT-OOB views + Ridge-GLS consensus<br>• **Regime B (N > 1,500):** O(N) mixed gates + 25,000-landmark RMT SVD + conformal scoring + `IRLS` bipartite SVD + `SR-ABGC` diffusion | O(N) / O(N²) | [`src/methods/rmt_gls/`](src/methods/rmt_gls/__init__.py) |
 
 For exact mathematical formulations and pseudocode across all five algorithms, see [`ALGORITHMS.md`](ALGORITHMS.md).
 
@@ -22,25 +22,25 @@ For exact mathematical formulations and pseudocode across all five algorithms, s
 
 ## Audited 60-Dataset Benchmark Summary
 
-All numbers below come directly from the raw CSV logs in [`results/`](results/README.md) (`seed=42`, `--max-n-dense 4000` for $O(N^2)$ methods).
+All numbers below come directly from the raw CSV logs in [`results/`](results/README.md) (`seed=42`, `--max-n-dense 4000` for O(N²) methods).
 
-### 1. Known-$K$ (`fixed_k`)
+### 1. Known-K (`fixed_k`)
 
-**Paired Common-55 Subset ($N \le 4{,}000$, Friedman $\chi^2 = 22.2418, p = 0.0002$):**
-| Method | Mean ARI [95% Boot CI] | Median ARI | Mean NMI | Mean Runtime (s) | Holm $p$ vs. `RMT-GLS` |
+**Paired Common-55 Subset (N ≤ 4,000, Friedman χ² = 22.2418, p = 0.0002):**
+| Method | Mean ARI [95% Boot CI] | Median ARI | Mean NMI | Mean Runtime (s) | Holm p vs. `RMT-GLS` |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **`RMT-GLS`** | **0.5195** [0.4130, 0.6267] | **0.5226** | **0.5395** | 2.499 | ref |
 | `ConforGLS` | 0.4270 [0.3270, 0.5317] | 0.3505 | 0.4604 | 7.805 | 0.0465 |
 | `MultiView-SVD` | 0.4259 [0.3252, 0.5296] | 0.2943 | 0.4591 | 2.652 | 0.0465 |
 | `DualLap-EC` | 0.4235 [0.3203, 0.5303] | 0.2933 | 0.4625 | 4.414 | 0.0465 |
-| `SR-ABGC` | 0.3292 [0.2400, 0.4203] | 0.1728 | 0.3594 | **2.414** | $9.84 \times 10^{-5}$ |
+| `SR-ABGC` | 0.3292 [0.2400, 0.4203] | 0.1728 | 0.3594 | **2.414** | 9.84e-5 |
 
-**All 60 Datasets (`fixed_k`):** `RMT-GLS` (**60/60**, **0.5102** Mean ARI, **0.5329** NMI, 3.113s) | `MultiView-SVD` (60/60, 0.4243 ARI, 0.4608 NMI, 2.702s, Holm $p = 0.0166$) | `SR-ABGC` (60/60, 0.3399 ARI, 0.3694 NMI, 2.675s, Holm $p = 0.0001$).
+**All 60 Datasets (`fixed_k`):** `RMT-GLS` (**60/60**, **0.5102** Mean ARI, **0.5329** NMI, 3.113s) | `MultiView-SVD` (60/60, 0.4243 ARI, 0.4608 NMI, 2.702s, Holm p = 0.0166) | `SR-ABGC` (60/60, 0.3399 ARI, 0.3694 NMI, 2.675s, Holm p = 0.0001).
 
-### 2. Estimated-$K$ (`unknown_k`)
+### 2. Estimated-K (`unknown_k`)
 
-**Paired Common-55 Subset ($N \le 4{,}000$, Friedman $\chi^2 = 10.3863, p = 0.0344$):**
-| Method | Mean ARI [95% Boot CI] | Median ARI | Mean NMI | Mean Runtime (s) | Exact $K$ Matches |
+**Paired Common-55 Subset (N ≤ 4,000, Friedman χ² = 10.3863, p = 0.0344):**
+| Method | Mean ARI [95% Boot CI] | Median ARI | Mean NMI | Mean Runtime (s) | Exact K Matches |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `DualLap-EC` | **0.4470** [0.3494, 0.5459] | **0.3708** | **0.4892** | 4.189 | **24 / 55** |
 | **`RMT-GLS`** | 0.4268 [0.3241, 0.5287] | 0.3122 | 0.4818 | **1.373** | 20 / 55 |
@@ -51,10 +51,10 @@ All numbers below come directly from the raw CSV logs in [`results/`](results/RE
 **All 60 Datasets (`unknown_k`):** `RMT-GLS` (**60/60**, **0.4245** ARI, **0.4808** NMI, 1.703s) | `MultiView-SVD` (60/60, 0.4084 ARI, 0.4474 NMI, 7.196s) | `SR-ABGC` (60/60, 0.3398 ARI, 0.3785 NMI, 1.657s).
 
 ### 3. External Baselines, Batch Stress, Outliers, & Component Ablations
-- **12-Method External Baselines ($n = 54$ paired, [`external_baselines_comparison.csv`](results/external_baselines_comparison.csv)):** `RMT-GLS` Regime A Core (CSV key `DMSC_GLS`) achieves **0.5261 Mean / 0.5699 Median ARI** (Rank 3.38; Friedman $p = 1.42 \times 10^{-26}$; Holm $p \le 0.0133$ vs. all 11 comparators).
+- **12-Method External Baselines (n = 54 paired, [`external_baselines_comparison.csv`](results/external_baselines_comparison.csv)):** `RMT-GLS` Regime A Core (CSV key `DMSC_GLS`) achieves **0.5261 Mean / 0.5699 Median ARI** (Rank 3.38; Friedman p = 1.42e-26; Holm p ≤ 0.0133 vs. all 11 comparators).
 - **12-Dataset Batch Stress ([`ablation_benchmarks.csv`](results/ablation_benchmarks.csv)):** `RMT-GLS` Regime A Core achieves **0.5978 Mean / 0.7568 Median ARI** (`fixed_k`) vs. **0.1541 / 0.1582** for `w/o Batch Gate` (`DMSC_no_batch`), with **42/42 exact zero-false-trigger ties** on clean real cohorts.
 - **Outlier Detection (`EXP-02b`):** **1.00000** minimum outlier AUROC and **1.0000** inlier ARI across `exp02b_dense`, `exp02b_highdim`, and `exp02b_anchor`.
-- **Peak Memory Scaling ($N = 20{,}000$, `synth_scale_20k`):** **1,216.2 MB** traced / **1,500.9 MB** OS Peak RSS in **9.45s** (`fixed_k`).
+- **Peak Memory Scaling (N = 20,000, `synth_scale_20k`):** **1,216.2 MB** traced / **1,500.9 MB** OS Peak RSS in **9.45s** (`fixed_k`).
 
 ---
 
@@ -95,7 +95,7 @@ python scripts/run_full_ablation.py --workers 4 --seed 42
 python scripts/bench_external_baselines.py
 ```
 
-*Provenance note on CSV identifiers:* In `results/external_baselines_comparison.csv` and `results/ablation_benchmarks.csv`, the `RMT-GLS` Regime A core (paired with `dmsc_anchor.py` above $N = 1{,}500$) is logged as `DMSC_GLS`, standalone `DualLap-EC*` / `ConforGLS*` comparators are logged as `DMS_EC` / `RC_GLS`, and the four direct ablations are logged as `DMSC_no_anchor`, `DMSC_no_batch`, `DMSC_no_gls`, and `DMSC_no_dms_views`. See [`results/README.md`](results/README.md) for a full file-by-file index.
+*Provenance note on CSV identifiers:* In `results/external_baselines_comparison.csv` and `results/ablation_benchmarks.csv`, the `RMT-GLS` Regime A core (paired with `dmsc_anchor.py` above N = 1,500) is logged as `DMSC_GLS`, standalone `DualLap-EC*` / `ConforGLS*` comparators are logged as `DMS_EC` / `RC_GLS`, and the four direct ablations are logged as `DMSC_no_anchor`, `DMSC_no_batch`, `DMSC_no_gls`, and `DMSC_no_dms_views`. See [`results/README.md`](results/README.md) for a full file-by-file index.
 
 ---
 

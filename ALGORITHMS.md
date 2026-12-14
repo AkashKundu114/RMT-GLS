@@ -34,7 +34,7 @@ From each $D^{(g)}$, two graph operators are formed:
 - **Diameter-Scaled Global RBF Normalized Laplacian**: $S_{ij}^{\mathrm{glap}} = \exp\!\bigl(-D_{ij} / \max(D)\bigr)$ ($10^{-8}$ connectivity floor), extracting eigenvector bands $d_{\mathrm{mid}}, d_{\mathrm{hi}}$ of $L_{\mathrm{sym}} = I - D_S^{-1/2} S^{\mathrm{glap}} D_S^{-1/2}$.
 - **Self-Tuning Mutual-$k$NN Laplacian**: $S_{ij}^{\mathrm{knn}} = \exp\!\bigl(-D_{ij}^2 / (\sigma_i \sigma_j)\bigr)$ restricted to mutual $k$-nearest neighbors ($k_{\mathrm{loc}} \approx 0.06 n$, $k_{\mathrm{nb}} \approx 0.09 n$, $10^{-6}$ connectivity floor) at $k$ and $k+2$.
 
-### 1.3 Error-Weighted Consensus & $K$-Selection
+### 1.3 Error-Weighted Consensus & K-Selection
 Let $A^{(m)} \in \{0,1\}^{n \times n}$ be the co-association matrix of view $m$ and $\bar{A} = \frac{1}{M}\sum_{m=1}^M A^{(m)}$. View weights combine consensus Frobenius error and silhouette quality $\mathrm{Sil}_m$:
 
 $$
@@ -78,10 +78,10 @@ $$
 
 Binary and continuous dispersions are $z$-scored **separately** within their type mask and mapped to $g_j = \mathrm{clip}(0.65 + 0.35\,\sigma(\mathrm{clip}(z_j, -5, 5)),\, 0.65,\, 1.0)$, yielding gated features $X_g = X \odot g^\top$.
 
-### 3.2 `SR-K` Stability-Calibrated $K$ Selection
+### 3.2 `SR-K` Stability-Calibrated K Selection
 Candidate $K \in [2, \min(10, \lfloor n_s / 25 \rfloor)]$ are scored on up to $2{,}500$ samples (32-D PCA if $d > 48$) using 20th-percentile/median Prediction Strength ($\mathrm{PS}_K$), $80\%$ bootstrap ARI ($\mathrm{BA}_K$), log-inertia reduction, normalized Silhouette, a $\log_2 K$ resolution term, and a $K=2$ collapse guard.
 
-### 3.3 Core-Anchor Bipartite Label Diffusion in $O(N)$
+### 3.3 Core-Anchor Bipartite Label Diffusion in O(N)
 1. **Landmarking**: Subsample $n_{\mathrm{fit}} = \min(N, 25{,}000)$ landmarks.
 2. **Core-Prioritized Anchors**: Sample $m_{\mathrm{anch}} \le 240$ anchors from core points $\{i : r_i \ge 0.75\}$ in $\le 32$-D PCA geometry.
 3. **Sparse CSR Bipartite Graph** $W \in \mathbb{R}^{n_{\mathrm{fit}} \times m_{\mathrm{anch}}}$ ($k_{\mathrm{eff}} \le 8$) modulated by $\sqrt{r_i \max(r^{\mathrm{anch}}_a, 0.1)}$.
@@ -112,7 +112,7 @@ Four standardized detectors feed composite anomaly score $a_i = 0.45\max_j g_{i,
 
 MAD-fence calibration set $\mathcal{C} = \{j : a_j \le \mathrm{med}(a) + 2.5\,\mathrm{MAD}(a)\}$ (subject to a $\ge 0.78n$ floor) produces finite-sample conformal $p$-values $p_{\mathrm{conf},i}$ (with exponential upper-tail tie-breaking) and smooth structural weights $s_i^{\mathrm{struct}}$.
 
-### 4.2 $K_m$-ary Debiased Ridge-GLS & $pc$-Normal Null Gate
+### 4.2 Km-ary Debiased Ridge-GLS & pc-Normal Null Gate
 Sample-view reliabilities $\rho_{m,i} = \mathrm{clip}(0.60\,q_{\mathrm{loc},m,i} + 0.40\,s_i^{\mathrm{struct}},\, 0.05,\, 0.94)$ yield channel gains $\kappa_{m,ij} = \rho_{m,i}\rho_{m,j}$, cluster collision baselines $b_m = \sum_c p_{m,c}^2$, and clipped debiased co-associations:
 
 $$
@@ -126,14 +126,14 @@ Over $P_{\mathrm{samp}} \le 6{,}000$ upper-triangular pairs, Ridge-ESS Correlate
 ## 5. `RMT-GLS` (Proposed Unified Framework)
 *Dual-Scale Regime Router at $N = 1{,}500$* ([`src/methods/rmt_gls/`](src/methods/rmt_gls/__init__.py))
 
-### Regime A ($N \le 1{,}500$): Batch-Deconfounded Spectral + Conformal GLS
+### Regime A (N ≤ 1,500): Batch-Deconfounded Spectral + Conformal GLS
 ([`src/methods/rmt_gls/dmsc_gls.py`](src/methods/rmt_gls/dmsc_gls.py), [`src/methods/rmt_gls/dmsc_batch.py`](src/methods/rmt_gls/dmsc_batch.py), [`src/methods/rmt_gls/dmsc_fast.py`](src/methods/rmt_gls/dmsc_fast.py))
 1. **Stage 0: Zero-Leakage MNN Batch Detection & Harmonization**: Tests candidate batch partitions via broad feature $R^2$, orthogonal-subspace cross-batch $k$-NN mixing, Gates A/B (silhouette & covariance alignment), and an anti-collapse silhouette-excess verification before within-batch residualization.
 2. **Stage 1**: Gavish–Donoho (2017) shrinkage + 4-geometry conformal outlier trimming ($\mathrm{trim}_i = \mathrm{clip}(s_i^{\mathrm{struct}}, 0.05, 1.0)$).
 3. **Stage 2**: Up to 14 diversity-pruned OOB-stabilized views (`ConforGLS`) + 6 inlier-screened non-Euclidean spectral Laplacians (`DualLap-EC`).
 4. **Stage 3–4**: $K_m$-ary debiased Ridge-GLS consensus + mutual-$k$NN/MST extraction + $pc$-normal null gate + 4-tier assignment (`CORE`, `HALO`, `UNCERTAIN`, `OUTLIER`).
 
-### Regime B ($N > 1{,}500$): $O(N)$ RMT SVD + IRLS + Core-Anchor Bipartite Path
+### Regime B (N > 1,500): O(N) RMT SVD + IRLS + Core-Anchor Bipartite Path
 ([`src/methods/rmt_gls/pipeline.py`](src/methods/rmt_gls/pipeline.py))
 1. **Mixed Gating & Landmarking**: Applies `SR-ABGC` mixed feature gates across all $N$ rows and samples $n_{\mathrm{fit}} = \min(N, 25{,}000)$ landmarks.
 2. **Rank-32 RMT SVD & 3-Geometry Conformal Scoring**: Computes reconstruction $Q$-residuals, `ECOD`, and `IsolationForest` conformal $p_{\mathrm{conf},i}$ and $s_i^{\mathrm{struct}}$.
