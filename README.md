@@ -73,21 +73,36 @@ All numbers below come directly from the raw CSV logs in [`results/`](results/RE
 
 ---
 
-## Quick Start & Verification
+## Quick Start & Reviewer Reproduction Guide
+
+**Requirements:** Python 3.11 or newer (`>=3.11`). All experiments use deterministic random seeds (`--seed 42`) and strictly unsupervised preprocessing (ground-truth labels `y` are never passed into `run_method()`).
 
 ```bash
-# Install package and dependencies
-pip install -r requirements.txt
+# 1. Clone and install dependencies
+git clone https://github.com/AkashKundu114/RMT-GLS.git
+cd RMT-GLS
+pip install -e ".[dev]"   # or: pip install -r requirements.txt
 
-# Run unit & integration verification tests (13 tests)
+# 2. Run unit & integration verification tests (13 tests, ~65s)
 python -m pytest tests/test_suite.py -v
 
-# Download/prepare cohorts and regenerate 60-dataset benchmarks
+# 3. Download/prepare the 47 real cohorts into data/cohorts/
 python data/download_cohorts.py
+
+# 4. Reproduce the 60-dataset benchmarks, ablations, and external baselines
 python scripts/benchmark_suite.py --datasets all --regime fixed_k --seed 42 --max-n-dense 4000
 python scripts/benchmark_suite.py --datasets all --regime unknown_k --seed 42 --max-n-dense 4000
 python scripts/run_full_ablation.py --workers 4 --seed 42
 python scripts/bench_external_baselines.py
 ```
 
-*Provenance note on CSV identifiers:* In `results/external_baselines_comparison.csv` and `results/ablation_benchmarks.csv`, the `RMT-GLS` Regime A core (paired with `dmsc_anchor.py` above $N = 1{,}500$) is logged as `DMSC_GLS`, standalone `DualLap-EC*` / `ConforGLS*` comparators are logged as `DMS_EC` / `RC_GLS`, and the four direct ablations are logged as `DMSC_no_anchor`, `DMSC_no_batch`, `DMSC_no_gls`, and `DMSC_no_dms_views`.
+*Provenance note on CSV identifiers:* In `results/external_baselines_comparison.csv` and `results/ablation_benchmarks.csv`, the `RMT-GLS` Regime A core (paired with `dmsc_anchor.py` above $N = 1{,}500$) is logged as `DMSC_GLS`, standalone `DualLap-EC*` / `ConforGLS*` comparators are logged as `DMS_EC` / `RC_GLS`, and the four direct ablations are logged as `DMSC_no_anchor`, `DMSC_no_batch`, `DMSC_no_gls`, and `DMSC_no_dms_views`. See [`results/README.md`](results/README.md) for a full file-by-file index.
+
+---
+
+## Community & License
+
+- **License:** [MIT License](LICENSE)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **Security Policy:** [SECURITY.md](SECURITY.md)
