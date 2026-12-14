@@ -24,9 +24,12 @@ data/cohorts/
 !results/.gitkeep
 results_comparison.csv
 
-# Manuscript / paper directories (kept locally, not uploaded)
+# Manuscript / paper directories & upload packages (kept locally, not uploaded)
 paper/
 paper_*/
+iccece2027_upload/
+*_upload/
+overleaf.zip
 
 # LaTeX intermediate build files
 *.aux
