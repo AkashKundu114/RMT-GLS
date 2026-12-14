@@ -38,7 +38,7 @@ if str(ROOT) not in sys.path:
 
 from data.loader import list_datasets, load_dataset
 from src.common.preprocessing import standardize_stage_p2
-from src.methods.dmsc_gls import run_dmsc_gls
+from src.methods.rmt_gls import run_dmsc_gls
 from src.runner import run_method
 
 CORE_23_COHORTS = frozenset({

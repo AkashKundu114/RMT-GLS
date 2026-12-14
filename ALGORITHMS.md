@@ -7,7 +7,7 @@ Let $X \in \mathbb{R}^{n \times p}$ denote the strictly unsupervised Stage-P2 st
 ---
 
 ## 1. `DualLap-EC`
-*Feature-Screened Multi-Metric Spectral & Error-Weighted Consensus* ([`src/methods/dual_lap_ec.py`](src/methods/dual_lap_ec.py))
+*Feature-Screened Multi-Metric Spectral & Error-Weighted Consensus* ([`src/methods/dual_lap_ec/`](src/methods/dual_lap_ec/__init__.py))
 
 ### 1.1 Analytical Winsorization & MAD-Contrast Feature Screening
 Continuous columns ($>10$ unique values in standalone mode; $>5$ unique values across up to 40 leading rows in fast Regime A screening) are winsorized to $[q_{0.005}, q_{0.995}]$ when $n \ge 25$. For each feature $j \in \{1,\dots,p\}$:
@@ -50,7 +50,7 @@ $$
 ---
 
 ## 2. `MultiView-SVD`
-*Multi-Scale Geometry Views & IRLS View-Weighted Bipartite SVD* ([`src/methods/multiview_svd.py`](src/methods/multiview_svd.py))
+*Multi-Scale Geometry Views & IRLS View-Weighted Bipartite SVD* ([`src/methods/multiview_svd/`](src/methods/multiview_svd/__init__.py))
 
 ### 2.1 Multi-Scale Geometry View Bank
 On up to `fit_cap = 2000` samples, five complementary feature representations are constructed: Euclidean/$L_2$, Huberized 1D multimodal $R^2_{\mathrm{1D}}$, local $k$-NN Laplacian smoothness, Quantile-Normal transformation, and 32-D PCA.
@@ -124,17 +124,17 @@ Over $P_{\mathrm{samp}} \le 6{,}000$ upper-triangular pairs, Ridge-ESS Correlate
 ---
 
 ## 5. `RMT-GLS` (Proposed Unified Framework)
-*Dual-Scale Regime Router at $N = 1{,}500$* ([`src/methods/rmt_gls.py`](src/methods/rmt_gls.py))
+*Dual-Scale Regime Router at $N = 1{,}500$* ([`src/methods/rmt_gls/`](src/methods/rmt_gls/__init__.py))
 
 ### Regime A ($N \le 1{,}500$): Batch-Deconfounded Spectral + Conformal GLS
-([`src/methods/dmsc_gls.py`](src/methods/dmsc_gls.py), [`src/methods/dmsc_batch.py`](src/methods/dmsc_batch.py), [`src/methods/dmsc_fast.py`](src/methods/dmsc_fast.py))
+([`src/methods/rmt_gls/dmsc_gls.py`](src/methods/rmt_gls/dmsc_gls.py), [`src/methods/rmt_gls/dmsc_batch.py`](src/methods/rmt_gls/dmsc_batch.py), [`src/methods/rmt_gls/dmsc_fast.py`](src/methods/rmt_gls/dmsc_fast.py))
 1. **Stage 0: Zero-Leakage MNN Batch Detection & Harmonization**: Tests candidate batch partitions via broad feature $R^2$, orthogonal-subspace cross-batch $k$-NN mixing, Gates A/B (silhouette & covariance alignment), and an anti-collapse silhouette-excess verification before within-batch residualization.
 2. **Stage 1**: Gavish–Donoho (2017) shrinkage + 4-geometry conformal outlier trimming ($\mathrm{trim}_i = \mathrm{clip}(s_i^{\mathrm{struct}}, 0.05, 1.0)$).
 3. **Stage 2**: Up to 14 diversity-pruned OOB-stabilized views (`ConforGLS`) + 6 inlier-screened non-Euclidean spectral Laplacians (`DualLap-EC`).
 4. **Stage 3–4**: $K_m$-ary debiased Ridge-GLS consensus + mutual-$k$NN/MST extraction + $pc$-normal null gate + 4-tier assignment (`CORE`, `HALO`, `UNCERTAIN`, `OUTLIER`).
 
 ### Regime B ($N > 1{,}500$): $O(N)$ RMT SVD + IRLS + Core-Anchor Bipartite Path
-([`src/methods/rmt_gls.py`](src/methods/rmt_gls.py))
+([`src/methods/rmt_gls/pipeline.py`](src/methods/rmt_gls/pipeline.py))
 1. **Mixed Gating & Landmarking**: Applies `SR-ABGC` mixed feature gates across all $N$ rows and samples $n_{\mathrm{fit}} = \min(N, 25{,}000)$ landmarks.
 2. **Rank-32 RMT SVD & 3-Geometry Conformal Scoring**: Computes reconstruction $Q$-residuals, `ECOD`, and `IsolationForest` conformal $p_{\mathrm{conf},i}$ and $s_i^{\mathrm{struct}}$.
 3. **Multi-View + IRLS Bipartite SVD**: Builds Euclidean/Cosine/GMM views plus 1 IRLS multi-view bipartite anchor SVD view (`MultiView-SVD`, $m_{\mathrm{bip}} \le 180$), using `SR-K` when $K$ is unknown.

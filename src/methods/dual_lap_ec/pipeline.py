@@ -26,8 +26,8 @@ from scipy.stats import rankdata
 from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.metrics import silhouette_score
 
-from ..common.base import ClusteringMethod
-from ..common.matrix_utils import coassociation_matrix, sanitize_input
+from ...common.base import ClusteringMethod
+from ...common.matrix_utils import coassociation_matrix, sanitize_input
 
 
 def _winsorize_continuous(X: np.ndarray, q_lo: float = 0.005, q_hi: float = 0.995) -> np.ndarray:

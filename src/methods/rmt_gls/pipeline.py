@@ -26,13 +26,13 @@ from sklearn.metrics import adjusted_rand_score
 from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import QuantileTransformer, normalize
 
-from ..common.matrix_utils import align_labels
+from ...common.matrix_utils import align_labels
 from .dmsc_gls import run_dmsc_gls
-from .sr_abgc.bipartite_consensus import run_sr_abgc
-from .sr_abgc.k_estimator import estimate_stable_k
-from .sr_abgc.mixed_screening import compute_mixed_feature_gates
-from .multiview_svd import _bipartite_svd_embedding
-from .confor_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
+from ..sr_abgc.bipartite_consensus import run_sr_abgc
+from ..sr_abgc.k_estimator import estimate_stable_k
+from ..sr_abgc.mixed_screening import compute_mixed_feature_gates
+from ..multiview_svd import _bipartite_svd_embedding
+from ..confor_gls.outlier_engine import _ecod_multiscale, _robust_z_positive
 
 KRegime = Literal["fixed_k", "unknown_k"]
 

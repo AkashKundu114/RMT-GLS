@@ -18,9 +18,9 @@ from .dmsc_fast import (
     fast_rankdata_cols,
     solve_gls_weights,
 )
-from .confor_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
-from .confor_gls.outlier_engine import OutlierDecomposition
-from .confor_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
+from ..confor_gls.ensemble_views import BaseViewPartition, EnsemblePool, _predict_oob
+from ..confor_gls.outlier_engine import OutlierDecomposition
+from ..confor_gls.spectral_core import SpectralSummary, _column_pct_rank, _gavish_donoho_omega
 
 
 def choose_anchor_count(n: int) -> int:

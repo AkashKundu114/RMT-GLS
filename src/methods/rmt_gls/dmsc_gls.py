@@ -54,7 +54,7 @@ from .dmsc_fast import (
     spectral_extract_and_select_k_fast,
     winsorize_continuous_fast,
 )
-from .confor_gls.consensus_solver import _finalize_tiers
+from ..confor_gls.consensus_solver import _finalize_tiers
 
 KRegime = Literal["fixed_k", "unknown_k"]
 

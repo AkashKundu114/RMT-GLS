@@ -10,11 +10,11 @@ A unified, zero-label-leakage consensus clustering benchmark suite spanning **60
 
 | Method | Diagnosed Challenge & Core Contribution | Scaling | Module |
 | --- | --- | --- | --- |
-| **`DualLap-EC`** | Winsorized ($[q_{0.005}, q_{0.995}]$) MAD-contrast feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-$k$NN Laplacians, error/silhouette consensus | $O(N^2)$ | [`src/methods/dual_lap_ec.py`](src/methods/dual_lap_ec.py) |
-| **`MultiView-SVD`** | Multi-scale geometry views ($L_2$, $R^2_{\mathrm{1D}}$, Laplacian, Quantile-Normal, PCA), IRLS view-weighted bipartite anchor SVD ($m \le 180$), inductive centroid assignment | $O(N)$ | [`src/methods/multiview_svd.py`](src/methods/multiview_svd.py) |
+| **`DualLap-EC`** | Winsorized ($[q_{0.005}, q_{0.995}]$) MAD-contrast feature screening, dual-metric RBF (Euclidean, Cosine, Spearman) & mutual-$k$NN Laplacians, error/silhouette consensus | $O(N^2)$ | [`src/methods/dual_lap_ec/`](src/methods/dual_lap_ec/__init__.py) |
+| **`MultiView-SVD`** | Multi-scale geometry views ($L_2$, $R^2_{\mathrm{1D}}$, Laplacian, Quantile-Normal, PCA), IRLS view-weighted bipartite anchor SVD ($m \le 180$), inductive centroid assignment | $O(N)$ | [`src/methods/multiview_svd/`](src/methods/multiview_svd/__init__.py) |
 | **`SR-ABGC`** | Separate binary/continuous dispersion gates (`DeGSA-FS`), stability-calibrated `SR-K`, core-prioritized anchor bipartite diffusion ($25{,}000$-landmark streaming) | $O(N)$ | [`src/methods/sr_abgc/`](src/methods/sr_abgc/__init__.py) |
 | **`ConforGLS`** | Gavish–Donoho (2017) RMT shrinkage, 4-geometry conformal outlier engine ($Q$-res, `ECOD`, `iForest`, gated `LOF`), $K_m$-ary debiased Correlated-GLS, $pc$-normal null gate | $O(N^2)$ | [`src/methods/confor_gls/`](src/methods/confor_gls/__init__.py) |
-| **`RMT-GLS`** *(Proposed)* | **Regime-adaptive router at $N = 1{,}500$:**<br>• **Regime A ($N \le 1{,}500$):** Zero-leakage MNN batch deconfounding + conformal trimming + `DualLap-EC` views + RMT-OOB views + Ridge-GLS consensus<br>• **Regime B ($N > 1{,}500$):** $O(N)$ mixed gates + $25{,}000$-landmark RMT SVD + conformal scoring + `IRLS` bipartite SVD + `SR-ABGC` diffusion | $O(N)$ / $O(N^2)$ | [`src/methods/rmt_gls.py`](src/methods/rmt_gls.py) |
+| **`RMT-GLS`** *(Proposed)* | **Regime-adaptive router at $N = 1{,}500$:**<br>• **Regime A ($N \le 1{,}500$):** Zero-leakage MNN batch deconfounding + conformal trimming + `DualLap-EC` views + RMT-OOB views + Ridge-GLS consensus<br>• **Regime B ($N > 1{,}500$):** $O(N)$ mixed gates + $25{,}000$-landmark RMT SVD + conformal scoring + `IRLS` bipartite SVD + `SR-ABGC` diffusion | $O(N)$ / $O(N^2)$ | [`src/methods/rmt_gls/`](src/methods/rmt_gls/__init__.py) |
 
 For exact mathematical formulations and pseudocode across all five algorithms, see [`ALGORITHMS.md`](ALGORITHMS.md).
 
@@ -61,12 +61,11 @@ All numbers below come directly from the raw CSV logs in [`results/`](results/RE
 ## Repository Structure
 
 ```text
-├── src/                  # Core methods (rmt_gls, dmsc_gls, dual_lap_ec, confor_gls, sr_abgc, multiview_svd) & Stage-P2 utils
+├── src/                  # Core methods (each in its own folder under src/methods/) & Stage-P2 utils
 ├── data/                 # Manifest (60 datasets) & cohort download/synthetic generation scripts
 ├── scripts/              # Benchmark, ablation, and external-baseline runners
 ├── tests/                # Unit and integration tests (pytest, 13 checks)
 ├── results/              # Audited benchmark/ablation CSVs and markdown verification report
-├── reports/              # Technical summary report (RMT_GLS_Technical_Report.md)
 ├── ALGORITHMS.md         # Exact mathematical formulations implemented in src/methods/
 └── README.md             # Project overview and quick start
 ```
