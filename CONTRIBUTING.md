@@ -7,3 +7,7 @@
    python -m pytest tests/test_suite.py -v
    ```
 4. Preserve strict zero-label-leakage guarantees across all preprocessing, feature screening, batch detection, and clustering pipelines (never pass ground-truth `y` into `run_method()`).
+
+## Contributors
+
+- [RockingRupankar](https://github.com/RockingRupankar)
