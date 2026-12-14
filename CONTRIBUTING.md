@@ -12,3 +12,4 @@
 ## Contributors
 
 - [RockingRupankar](https://github.com/RockingRupankar)
+- [iamtrinankur](https://github.com/iamtrinankur)
